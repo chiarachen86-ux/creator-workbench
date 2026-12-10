@@ -2,6 +2,28 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {selectRows,accounts,accountKey,aggregatePlatforms}=require('../docs/list-data.js');
 const {unifiedMetric}=require('../docs/list-data.js');
+test('account chart separates accounts and platforms and uses latest valid views once per post',()=>{
+ const {aggregateAccounts}=require('../docs/list-data.js');
+ const sample={posts:[
+  {id:'a',platform:'小红书',account:'甲'},{id:'b',platform:'小红书',account:'乙'},
+  {id:'c',platform:'公众号',account:'甲'},{id:'d',platform:'视频号'},
+  {id:'e',platform:'小红书',account:'甲'}
+ ],metrics:[
+  {id:'m1',posts:'a',date:'2026-12-01',views:'100'},
+  {id:'m2',posts:'a',date:'2026-12-10',views:'150'},
+  {id:'m3',posts:'b',date:'2026-12-10',views:'30'},
+  {id:'m4',posts:'c',date:'2026-12-10',views:'50'},
+  {id:'m5',posts:'e',date:'2026-12-10',views:'20'},
+  {id:'m6',posts:'a',date:'2026-12-11',views:''}
+ ]};
+ const before=JSON.stringify(sample),rows=aggregateAccounts(sample);
+ assert.equal(rows.length,4);assert.equal(rows.find(row=>row.name==='小红书 · 甲').total,170);
+ assert.equal(rows.find(row=>row.name==='小红书 · 乙').total,30);
+ assert.equal(rows.find(row=>row.name==='公众号 · 甲').total,50);
+ assert.equal(rows.find(row=>row.name==='视频号 · 未分配账号').tracked,0);
+ assert.equal(aggregateAccounts(sample,{account:accountKey(sample.posts[1])}).length,1);
+ assert.equal(JSON.stringify(sample),before);
+});
 test('chart periods include date boundaries, exclude future posts, and keep all by default',()=>{
  const {filterPeriod}=require('../docs/list-data.js');
  const sample={posts:[{id:'old',date:'2026-06-09'},{id:'six',date:'2026-06-10'},{id:'seven',date:'2026-12-04'},{id:'today',date:'2026-12-10'},{id:'future',date:'2026-12-11'}],metrics:[]};

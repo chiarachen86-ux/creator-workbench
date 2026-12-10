@@ -24,7 +24,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .platform-comparison{background:#f5faf7;border:1px solid #d5e3dd;border-radius:10px;margin:18px 0;padding:18px 20px}.chart-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}.chart-heading h3{margin:0;font-size:17px}.chart-heading select{font-size:13px;padding:5px 8px}.chart-total{font-size:23px;font-weight:600;margin:12px 0}.platform-chart-row{margin:14px 0}.platform-chart-label{display:flex;justify-content:space-between;font-size:14px;gap:12px}.platform-chart-track{height:12px;background:#e1ece7;border-radius:8px;overflow:hidden;margin:5px 0}.platform-chart-track.unavailable{background:transparent;border:1px dashed #b8cbbf}.platform-chart-bar{height:100%;background:#22775e;border-radius:8px}.platform-chart-row small,.chart-help{font-size:12px;color:#46675e}.chart-help{margin:12px 0 0}
 </style>
 <style>
-.views-treemap{height:280px;position:relative;overflow:hidden;border-radius:10px;background:#e1ece7}.views-tile{position:absolute;border:2px solid #f5faf7;display:flex;flex-direction:column;justify-content:center;align-items:center;color:#fff;overflow:hidden;text-align:center;padding:0 2px}.views-tile strong{font-size:18px}.views-tile span{font-size:16px;font-variant-numeric:tabular-nums}.treemap-legend{list-style:none;padding:0;margin:16px 0 0;display:flex;gap:12px 24px;flex-wrap:wrap}.treemap-legend li{display:flex;align-items:center;gap:8px;font-size:13px}.treemap-dot{width:12px;height:12px;border-radius:3px;flex-shrink:0}@media(max-width:700px){.views-treemap{height:220px}.treemap-legend{display:grid;gap:8px}}
+.views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 <header><h1>自媒体工作台</h1><p>补充素材、安排每周选题、制作双语内容、登记发布。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
@@ -33,7 +33,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261210-unified-metrics-1"></script><script src="cloud-store.js?v=20261210-unified-metrics-1"></script><script src="list-data.js?v=20261210-unified-metrics-1"></script><script src="list-ui.js?v=20261210-unified-metrics-1"></script><script src="notion-import.js?v=20261210-unified-metrics-1"></script>
+<script src="config.js?v=20261210-account-bars-1"></script><script src="cloud-store.js?v=20261210-account-bars-1"></script><script src="list-data.js?v=20261210-account-bars-1"></script><script src="list-ui.js?v=20261210-account-bars-1"></script><script src="notion-import.js?v=20261210-account-bars-1"></script>
 <script>
 'use strict';
 const lists={
@@ -175,7 +175,7 @@ function render(){
 }
 render();
 </script>
-<script src="cloud-ui.js?v=20261210-unified-metrics-1"></script>
+<script src="cloud-ui.js?v=20261210-account-bars-1"></script>
 </html>
 
 

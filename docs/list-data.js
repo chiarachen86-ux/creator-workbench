@@ -61,7 +61,7 @@
     for(const post of posts){if(platform&&clean(post.platform)!==platform)continue;options.set(accountKey(post),[clean(post.platform)||'未填平台',clean(post.account)||'未分配账号'].join(' · '));}
     return [...options].sort((a,b)=>a[1].localeCompare(b[1],'zh-CN'));
   }
-  function aggregatePlatforms(data,filters={},field='impressions'){
+  function aggregatePlatforms(data,filters={},field='impressions',byAccount=false){
     if(!['impressions','views'].includes(field))throw new Error('不支持的图表指标');
     const selected=new Set(selectRows(data,{...filters,history:false}).map(row=>row.post.id));
     const latest=new Map();
@@ -73,14 +73,16 @@
     const platforms=new Map();
     for(const post of data.posts){
       if(!selected.has(post.id)||(post.status&&post.status!=='已发布'))continue;
-      const name=clean(post.platform)||'未填平台';
-      const group=platforms.get(name)||{name,total:0,tracked:0,posts:0,dates:[],approximate:false};
+      const platform=clean(post.platform)||'未填平台',account=clean(post.account)||'未分配账号';
+      const name=byAccount?platform+' · '+account:platform,key=byAccount?accountKey(post):platform;
+      const group=platforms.get(key)||{name,platform,account:byAccount?account:undefined,total:0,tracked:0,posts:0,dates:[],approximate:false};
       group.posts++;const metric=latest.get(post.id);
       if(metric){group.total+=Number(metric[field]);group.tracked++;if(metric.date)group.dates.push(metric.date);if(field==='views'&&metric.notes?.includes('非精确计数'))group.approximate=true;}
-      platforms.set(name,group);
+      platforms.set(key,group);
     }
     return [...platforms.values()].map(group=>({...group,dates:[...new Set(group.dates)].sort()})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'zh-CN'));
   }
-  root.CreatorList={selectRows,accounts,accountKey,aggregatePlatforms,unifiedMetric,filterPeriod};
+  const aggregateAccounts=(data,filters={})=>aggregatePlatforms(data,filters,'views',true);
+  root.CreatorList={selectRows,accounts,accountKey,aggregatePlatforms,aggregateAccounts,unifiedMetric,filterPeriod};
   if(typeof module!=='undefined')module.exports=root.CreatorList;
 })(typeof window!=='undefined'?window:globalThis);

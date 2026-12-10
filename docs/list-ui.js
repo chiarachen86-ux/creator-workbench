@@ -1,27 +1,11 @@
 'use strict';
-const listStates=Object.fromEntries(['metrics','posts'].map(name=>[name,{platform:'',account:'',search:'',history:false,sort:'published',direction:'desc',chartMetric:'impressions',page:0,size:25,selected:new Set()}]));
+const listStates=Object.fromEntries(['metrics','posts'].map(name=>[name,{platform:'',account:'',search:'',history:false,sort:'published',direction:'desc',page:0,size:25,selected:new Set()}]));
 function showRecord(list,id=null,postId=null){
   if(dirty&&!confirm('有尚未保存的编辑，切换会关闭编辑内容。继续？'))return;
   dirty=false;
   tab=list;edit=id;render();
   const panel=by('record-editor');if(panel){panel.showModal();}
   if(postId)by('main').querySelector('[name=posts]').value=postId;
-}
-function renderPlatformComparison(records,state){
-  const section=el('section','','platform-comparison');section.setAttribute('aria-label','各平台数据对比图');
-  const heading=el('div','','chart-heading');heading.append(el('h3','各平台'+(state.chartMetric==='views'?'浏览 / 播放量':'曝光量')));
-  const metric=el('select');metric.setAttribute('aria-label','图表统计指标');metric.add(new Option('曝光量','impressions'));metric.add(new Option('浏览 / 播放量','views'));metric.value=state.chartMetric;metric.onchange=()=>{state.chartMetric=metric.value;render();};heading.append(metric);section.append(heading);
-  const rows=CreatorList.aggregatePlatforms(data,state,state.chartMetric);const tracked=rows.reduce((sum,row)=>sum+row.tracked,0);const posts=rows.reduce((sum,row)=>sum+row.posts,0);const total=rows.reduce((sum,row)=>sum+row.total,0);const fmt=new Intl.NumberFormat('zh-CN');const approx=rows.some(row=>row.approximate);
-  section.append(el('p',tracked?(approx?'≈':'')+fmt.format(total)+' 次 · 已记录 '+tracked+' / '+posts+' 篇':'暂无已提供的'+(state.chartMetric==='views'?'浏览 / 播放量':'曝光量'),'chart-total'));
-  const scale=Math.max(1,...rows.map(row=>row.total));
-  for(const row of rows){
-    const line=el('div','','platform-chart-row');const label=el('div','','platform-chart-label');
-    label.append(el('strong',row.name),el('span',row.tracked?(row.approximate?'≈':'')+fmt.format(row.total):'未提供'+(state.chartMetric==='views'?'浏览 / 播放量':'曝光量')));line.append(label);
-    const track=el('div','',row.tracked?'platform-chart-track':'platform-chart-track unavailable');track.setAttribute('aria-hidden','true');const bar=el('div','','platform-chart-bar');bar.style.width=(row.tracked?100*row.total/scale:0)+'%';track.append(bar);line.append(track);
-    const dates=row.dates.length?(row.dates[0]===row.dates.at(-1)?row.dates[0]:row.dates[0]+' 至 '+row.dates.at(-1)):'未提供';
-    line.append(el('small','覆盖 '+row.tracked+' / '+row.posts+' 篇 · 统计记录日期 '+dates));section.append(line);
-  }
-  section.append(el('p','随平台、账号和搜索筛选。每篇取最近一次填写该指标的记录；缺失值不计作 0，历史累计记录不重复相加。','chart-help'));records.append(section);
 }
 function renderViewsBars(records,state){
   const section=el('section','','platform-comparison');section.setAttribute('aria-label','平台与账号浏览量条形图');
@@ -75,7 +59,6 @@ function renderListTable(records){
   }
   tools.append(action(view==='metrics'?'＋ 新增数据':'＋ 新建内容',()=>showRecord(view),'primary new-record'));
   records.append(tools);
-  if(view==='metrics')renderPlatformComparison(records,state);
   if(view==='metrics'&&!state.platform)renderViewsBars(records,state);
   const rows=CreatorList.selectRows(data,{...state,history:view==='metrics'&&state.history});
   const pages=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.min(state.page,pages-1);

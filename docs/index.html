@@ -14,6 +14,14 @@ button.primary{background:#2783df;border-color:#2783df}.list-layout{display:bloc
 #cloud-panel{max-width:1544px;border:0;border-radius:0;padding:8px 0;margin:0 auto;color:#888;font-size:12px}#cloud-panel h2{display:none}#cloud-panel #cloud-status{margin-bottom:0}#account-tools{display:flex;gap:16px;align-items:center;flex-wrap:wrap}#account-tools p{margin:0}#account-tools .actions{margin-top:5px}#account-tools button{font-size:12px;padding:3px 8px;border-color:#eee}#login-form{max-width:700px}#cloud-panel:has(#login-form:not([hidden])){padding:20px}main>p.muted{font-size:12px;margin-top:15px}main>.actions>button{font-size:12px;padding:6px 10px;border-color:#ddd}
 @media(max-width:700px){header{padding-left:16px}nav,main{padding-left:12px;padding-right:12px}#cloud-panel{margin:0 12px}.editor-form{grid-template-columns:1fr}.data-table .title-cell{min-width:240px;max-width:260px}.title-button{max-width:235px}.list-tools .new-record{margin-left:0}.list-pager{flex-wrap:wrap}}
 
+
+/* Keep the original green workbench theme with the compact table layout. */
+body{background:#edf3f1;color:#13352f}header{background:#12392f;color:#fff;padding:32px max(5vw,20px)}header h1{font-size:32px;letter-spacing:0}header p{color:#d3e7dc;font-size:16px}button.primary{background:#185845;border-color:#185845;color:#fff}
+nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:8px;padding:9px 12px}nav button.active{background:#185845;border-color:#185845;color:white}
+#cloud-panel{background:#fff;border:1px solid #d5e3dd;border-radius:14px;padding:14px 20px;margin:20px auto 0;color:#46675e}.list-records{background:#fff;border:1px solid #d5e3dd;border-radius:14px;padding:20px}.list-records>h2{color:#13352f}.list-records>h2:before{color:#22775e}.platform-tabs{border-color:#d5e3dd}.platform-tabs button{color:#46675e}.platform-tabs button.platform-selected{background:#e2efe7;color:#185845}.list-tools input,.list-tools select,.list-tools button,.batch-tools input,.batch-tools button,.list-pager button,.list-pager select{border-color:#bdcfc5;color:#13352f}.list-tools .new-record{color:#fff}.list-count,.batch-tools,.list-pager{color:#46675e}.table-scroll{border-color:#d5e3dd}.data-table th,.data-table td{border-color:#e2ece6}.data-table th{background:#f5faf7;color:#46675e}.data-table tbody tr:hover td{background:#f5faf7}.data-table th.title-cell{background:#f5faf7}.tag-account{background:#e7f0ea;color:#285443}.tag-platform{background:#dcebe3;color:#285443}.row-controls button{color:#185845}.editor-dialog{border-color:#bdcfc5}.title-button:before{color:#7c9e8f}
+@media(max-width:700px){#cloud-panel{margin:16px 12px 0}.list-records{padding:12px}header{padding:24px 16px}}
+
+.platform-comparison{background:#f5faf7;border:1px solid #d5e3dd;border-radius:10px;margin:18px 0;padding:18px 20px}.chart-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}.chart-heading h3{margin:0;font-size:17px}.chart-heading select{font-size:13px;padding:5px 8px}.chart-total{font-size:23px;font-weight:600;margin:12px 0}.platform-chart-row{margin:14px 0}.platform-chart-label{display:flex;justify-content:space-between;font-size:14px;gap:12px}.platform-chart-track{height:12px;background:#e1ece7;border-radius:8px;overflow:hidden;margin:5px 0}.platform-chart-track.unavailable{background:transparent;border:1px dashed #b8cbbf}.platform-chart-bar{height:100%;background:#22775e;border-radius:8px}.platform-chart-row small,.chart-help{font-size:12px;color:#46675e}.chart-help{margin:12px 0 0}
 </style>
 <header><h1>自媒体工作台</h1><p>补充素材、安排每周选题、制作双语内容、登记发布。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
@@ -22,15 +30,15 @@ button.primary{background:#2783df;border-color:#2783df}.list-layout{display:bloc
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js"></script><script src="cloud-store.js"></script><script src="list-data.js"></script><script src="list-ui.js"></script>
+<script src="config.js"></script><script src="cloud-store.js"></script><script src="list-data.js"></script><script src="list-ui.js"></script><script src="notion-import.js"></script>
 <script>
 'use strict';
 const lists={
  assets:{title:'素材库',fields:[['title','素材名称','text',true],['type','类型',['照片','视频','录音','文字','参考链接']],['url','素材链接','url'],['notes','素材要点或本地文件名','area']]},
  topics:{title:'每周选题',fields:[['title','选题','text',true],['date','计划日期','date',true],['audience','目标受众','text'],['assets','关联素材','assets'],['channels','目标平台（用逗号分隔）','text'],['notes','内容角度与要求','area']]},
  drafts:{title:'内容制作',fields:[['topic','关联选题','topics',true],['title','稿件名称','text',true],['language','语言',['中文','English']],['format','形式',['图文','视频']],['status','状态',['待制作','待审稿','可发布']],['media','成品链接','url'],['notes','正文、分镜或字幕','area']]},
- posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台','text',true],['account','账号','text'],['category','内容分类','text'],['date','计划或实际发布日期','date',true],['status','状态',['待发布','已发布']],['url','帖子链接','url']]},
- metrics:{title:'数据追踪',single:'数据记录',fields:[['posts','关联帖子','posts',true],['date','记录日期','date',true],['impressions','累计曝光量','count'],['views','累计浏览或播放','count'],['likes','累计点赞','count'],['comments','累计评论','count'],['saves','累计收藏','count'],['shares','累计分享','count'],['watching','累计在看','count'],['inquiries','累计咨询','count'],['follows','累计带来关注','count'],['notes','复盘备注','area']]},
+ posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台','text',true],['account','账号','text'],['date','计划或实际发布日期','date',true],['url','帖子链接','url']]},
+ metrics:{title:'数据追踪',single:'数据记录',fields:[['posts','关联帖子','posts',true],['date','记录日期','date',true],['views','累计浏览或播放','count'],['likes','累计点赞','count'],['comments','累计评论','count'],['saves','累计收藏','count'],['shares','累计分享','count'],['notes','复盘备注','area']]},
  customers:{title:'客户跟进',single:'客户',fields:[['title','客户称呼','text',true],['posts','来源帖子','posts'],['contact','联系方式或账号','text'],['status','阶段',['新咨询','沟通中','已报价','已成交','已交付','已回访','复购','已关闭']],['next','下次跟进日期','date'],['action','下一步','text'],['amount','成交金额（元）','money'],['notes','沟通、交付与回访记录','area']]}
 };
 const empty=()=>Object.fromEntries(Object.keys(lists).map(k=>[k,[]]));
@@ -52,53 +60,6 @@ by('copy').onclick=async()=>{try{await navigator.clipboard.writeText(by('briefTe
 by('brief').addEventListener('close',()=>by('copy').textContent='复制任务');
 function validBackup(value){
  return value&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
-}
-function renderExposureChart(records){
- const latest=new Map();
- for(const entry of data.metrics){
-   if(entry.impressions==null||entry.impressions==='')continue;
-   const count=Number(entry.impressions);
-   if(!Number.isSafeInteger(count)||count<0)continue;
-   const previous=latest.get(entry.posts);
-   if(!previous||entry.date>previous.date)latest.set(entry.posts,entry);
- }
- const platforms=new Map();
- for(const post of data.posts){
-   if(post.status!=='已发布')continue;
-   const name=post.platform.trim();
-   const key=name.toLowerCase();
-   const group=platforms.get(key)||{name,total:0,tracked:0,posts:0};
-   const entry=latest.get(post.id);
-   group.posts++;
-   if(entry){group.tracked++;group.total+=Number(entry.impressions)}
-   platforms.set(key,group);
- }
- const chart=el('article','','exposure-chart');
- chart.append(el('h3','各平台累计曝光量'));
- const rows=[...platforms.values()].sort((a,b)=>b.total-a.total);
- const fmt=new Intl.NumberFormat('zh-CN');
- if(!rows.some(row=>row.tracked)){
-   chart.append(el('p','给已发布的帖子填写「累计曝光量」，这里就会显示各平台总曝光。','muted'));
- }
- else{
-   chart.append(el('p','全部平台 '+fmt.format(rows.reduce((sum,row)=>sum+row.total,0))+' 次曝光','exposure-total'));
- }
- const scale=Math.max(1,...rows.map(row=>row.total));
- for(const row of rows){
-   const line=el('div','','exposure-row');
-   const label=el('div','','exposure-label');
-   label.append(el('strong',row.name),el('span',row.tracked?fmt.format(row.total)+' 次':'待录入'));
-   line.append(label);
-   const track=el('div','','exposure-track');
-   track.setAttribute('aria-hidden','true');
-   const bar=el('div','','exposure-bar');
-   bar.style.width=100*row.total/scale+'%';
-   track.append(bar);
-   line.append(track,el('small','已记录 '+row.tracked+' / '+row.posts+' 篇'));
-   chart.append(line);
- }
- chart.append(el('small','每篇已发布帖子取最近一次填写的累计曝光量。浏览量和播放量单独记录。'));
- records.append(chart);
 }
 function render(){
  by('tabs').replaceChildren(...Object.entries(lists).map(([k,v])=>action(v.title,()=>{tab=k;edit=null;render()},tab===k?'active':'')));
@@ -133,6 +94,7 @@ function render(){
      record[name]=type==='assets'?values.getAll(name):values.get(name).trim();
      if(required&&!record[name]){alert('请填写必填项。');return}
    }
+   if(list==='posts'&&!record.status)record.status='已发布';
    if(list==='metrics'){
      if(!lookup('posts',record.posts))return;
      if(data.metrics.some(item=>item.id!==row?.id&&item.posts===record.posts&&item.date===record.date)){
@@ -192,9 +154,20 @@ function render(){
  }));
  const file=el('input');file.type='file';file.accept='.json,application/json';file.hidden=true;footer.append(file);
  file.onchange=async()=>{
-   try{const next=JSON.parse(await file.files[0].text());if(!validBackup(next))throw Error('备份格式不正确');const merged=mergeBackup(data,{...empty(),...next});if(confirm('将合并备份中的记录到当前账号。相同记录不会重复，发现不同版本时停止合并。继续？')&&await persist(merged)){edit=null;render()}}catch(error){alert(error.message||'无法读取该备份。')}finally{file.value=''}
+   try{
+     const next=JSON.parse(await file.files[0].text());
+     if(next.format==='creator-desk-notion-import-v1'){
+       const {next:merged,report}=CreatorNotion.merge(data,next);if(!validBackup(merged))throw Error('同步结果格式不正确，尚未写入。');
+       const message='Notion 同步：新增 '+report.addedPosts+' 篇内容，匹配 '+report.matchedPosts+' 篇，新增 '+report.addedMetrics+' 条历史统计，补充 '+report.enrichedMetrics+' 条同日统计；待核对 '+report.pending.length+' 条。';
+       if(report.pending.length)alert(message+'\n'+report.pending.join('\n'));
+       if(JSON.stringify(merged)===JSON.stringify(data)){status(message+' 无需重复写入。');return;}
+       if(confirm(message+'\n将保留现有较新统计和其他数据。继续合并？')&&await persist(merged)){edit=null;render();status(message+' 已保存到云端。');}
+     }else{
+       if(!validBackup(next))throw Error('备份格式不正确');const merged=mergeBackup(data,{...empty(),...next});if(confirm('将合并备份中的记录到当前账号。相同记录不会重复，发现不同版本时停止合并。继续？')&&await persist(merged)){edit=null;render()}
+     }
+   }catch(error){alert(error.message||'无法读取该备份。')}finally{file.value=''}
  };
- footer.append(action('合并旧版备份',()=>file.click()));
+ footer.append(action('合并 / 同步备份',()=>file.click()));
  root.append(el('p','数据保存到当前账号的云端工作台。Mac 和 Windows 请使用同一账号登录；仍可随时导出备份。','muted'));
 }
 render();

@@ -92,9 +92,9 @@ document.getElementById('logout').onclick=async()=>{
   document.getElementById('account-tools').hidden=true;document.getElementById('pending-backup').hidden=true;document.getElementById('login-form').hidden=false;
   status('已退出登录');setBusy(false);
 };
-document.getElementById('main').addEventListener('input',()=>{dirty=true;});
+document.getElementById('main').addEventListener('input',event=>{if(event.target.closest('form,.batch-tools'))dirty=true;});
 document.getElementById('main').addEventListener('change',event=>{if(event.target.closest('form'))dirty=true;});
 window.addEventListener('beforeunload',event=>{if(dirty||cloudBusy){event.preventDefault();event.returnValue='';}});
-setInterval(()=>{if(cloudReady&&!document.hidden&&!dirty&&!edit&&!unsavedPayload)loadCloud();},30000);
-window.addEventListener('focus',()=>{if(cloudReady&&!dirty&&!edit&&!unsavedPayload)loadCloud();});
+setInterval(()=>{if(cloudReady&&!document.hidden&&!dirty&&!edit&&!unsavedPayload&&!document.querySelector('dialog[open]'))loadCloud();},30000);
+window.addEventListener('focus',()=>{if(cloudReady&&!dirty&&!edit&&!unsavedPayload&&!document.querySelector('dialog[open]'))loadCloud();});
 if(cloud.session)enterWorkspace().catch(error=>{showError(error);cloud.clear();});

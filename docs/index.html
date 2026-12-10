@@ -5,6 +5,15 @@
 *{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#13352f;font:16px/1.55 "Microsoft YaHei",sans-serif}header{background:#12392f;color:white;padding:32px max(5vw,20px)}h1,h2,p{margin:0 0 12px}header p{color:#d3e7dc}nav,main{max-width:1160px;margin:auto;padding:20px}nav{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:0}button,input,textarea,select{font:inherit;border-radius:8px;border:1px solid #a5bdb4;padding:9px 12px;color:inherit;background:white}button{cursor:pointer}button.active,button.primary{background:#185845;color:white;border-color:#185845}.grid{display:grid;grid-template-columns:minmax(250px,1fr) minmax(300px,1.8fr);gap:16px}section,article{background:#fff;padding:20px;border:1px solid #d5e3dd;border-radius:14px}article{margin:12px 0}label{display:block;margin:8px 0}label>*{display:block;width:100%;margin-top:4px}textarea{min-height:85px;resize:vertical}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.muted,small{color:#46675e}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.meta{overflow-wrap:anywhere}dialog{max-width:min(700px,95vw);width:100%;border:0;border-radius:14px;padding:20px}dialog textarea{width:100%;height:55vh}dialog::backdrop{background:#132f28bb}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 .exposure-chart{background:#f5faf7}.exposure-chart h3{margin:0 0 10px}.exposure-total{font-size:1.25rem;font-weight:700}.exposure-row{margin:12px 0}.exposure-label{display:flex;gap:12px;justify-content:space-between;overflow-wrap:anywhere}.exposure-track{height:12px;background:#e1ece7;border-radius:8px;overflow:hidden;margin:4px 0}.exposure-bar{height:100%;background:#22775e;border-radius:8px}
 #cloud-panel{max-width:1120px;margin:20px auto 0}#login-form{display:flex;gap:12px;align-items:end;flex-wrap:wrap}#login-form label{flex:1;min-width:180px}#login-form p{flex-basis:100%}#workspace{border:0;padding:0;margin:0;min-width:0}[hidden]{display:none!important}:disabled{cursor:wait;opacity:.65}#workspace:disabled{opacity:.6}#workspace:disabled :disabled{opacity:1}button:focus-visible,input:focus-visible{outline:3px solid #c5a745;outline-offset:2px}
+
+/* Dense database view for accounts across platforms. */
+body{background:#fff;color:#292929;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif}
+header{background:#fff;color:#292929;padding:24px max(3vw,20px) 10px}header h1{font-size:30px;letter-spacing:-1px}header p{color:#888;font-size:14px}nav,main{max-width:1600px;padding:18px 28px}nav{padding-top:8px;padding-bottom:0;gap:5px}nav button{border:0;background:white;color:#777;border-radius:6px;padding:7px 14px;font-size:14px}nav button.active{background:#f1f1ef;color:#292929;font-weight:600}
+button.primary{background:#2783df;border-color:#2783df}.list-layout{display:block;min-width:0}.list-records{padding:0;border:0;border-radius:0;min-width:0}.list-records>h2{font-size:28px;margin:12px 0 20px}.list-records>h2:before{content:'▣';color:#d97b13;margin-right:12px}.platform-tabs{display:flex;gap:6px;overflow:auto;border-bottom:1px solid #e9e9e7;padding-bottom:10px}.platform-tabs button{border:0;border-radius:20px;background:#fff;padding:7px 16px;white-space:nowrap;color:#777}.platform-tabs button.platform-selected{background:#f3f3f2;color:#292929;font-weight:600}
+.list-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0 8px}.list-tools input,.list-tools select,.list-tools button,.batch-tools input,.batch-tools button,.list-pager button,.list-pager select{font-size:13px;padding:7px 10px;border-radius:5px;border-color:#e2e2df}.list-tools input{min-width:220px;flex:1;max-width:380px}.list-tools .new-record{margin-left:auto;color:#fff;font-weight:600}.list-count{font-size:12px;color:#999;margin:8px 0}.batch-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#888;margin:10px 0}.batch-tools input{width:210px}.table-scroll{width:100%;overflow:auto;border-top:1px solid #e8e8e6;border-bottom:1px solid #e8e8e6;max-height:70vh}.data-table{border-collapse:separate;border-spacing:0;font-size:14px;text-align:left;width:100%;white-space:nowrap}.data-table th,.data-table td{padding:11px 14px;border-right:1px solid #eee;border-bottom:1px solid #eee;height:48px}.data-table th{position:sticky;top:0;background:#fff;color:#90908b;font-weight:500;z-index:2}.data-table th:first-child,.data-table td:first-child{padding:8px;width:36px;border-right:0}.data-table tbody tr:hover td{background:#fafaf9}.data-table .title-cell{min-width:300px;max-width:360px;position:sticky;left:0;background:#fff;z-index:1}.data-table th.title-cell{z-index:3}.title-button{padding:0;background:none;border:0;border-radius:0;font-size:14px;font-weight:600;display:block;text-align:left;overflow:hidden;text-overflow:ellipsis;max-width:330px;white-space:nowrap}.title-button:before{content:'▤';font-weight:400;color:#a7a7a2;margin-right:10px}.number-cell{text-align:right;font-variant-numeric:tabular-nums;min-width:84px}.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:13px}.tag-status{background:#dce9df;color:#35674b}.tag-account{background:#f0f0ee;color:#444}.tag-category{background:#e7eee4;color:#456645}.tag-platform{background:#ecf1f7;color:#4b6683}.row-controls button{padding:3px 6px;font-size:12px;border:0;background:none;color:#2576bc}.row-controls details{display:inline-block;font-size:12px;margin-left:5px}.row-controls details p{white-space:pre-wrap;max-width:350px;min-width:240px;font-size:12px;line-height:1.6}.list-pager{display:flex;gap:8px;align-items:center;justify-content:flex-end;font-size:12px;color:#888;margin-top:14px}.chart-details{margin-top:20px;font-size:13px;color:#888}.editor-dialog{max-width:780px;width:calc(100% - 32px);max-height:85vh;overflow:auto;border:1px solid #e5e5e3;box-shadow:0 20px 80px #0002;border-radius:10px}.editor-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px}.editor-form label{font-size:13px}.editor-form label:has(textarea){grid-column:1/-1}.editor-form button{align-self:end}.close-editor{float:right;font-size:13px;padding:4px 10px;border-color:#ddd}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+#cloud-panel{max-width:1544px;border:0;border-radius:0;padding:8px 0;margin:0 auto;color:#888;font-size:12px}#cloud-panel h2{display:none}#cloud-panel #cloud-status{margin-bottom:0}#account-tools{display:flex;gap:16px;align-items:center;flex-wrap:wrap}#account-tools p{margin:0}#account-tools .actions{margin-top:5px}#account-tools button{font-size:12px;padding:3px 8px;border-color:#eee}#login-form{max-width:700px}#cloud-panel:has(#login-form:not([hidden])){padding:20px}main>p.muted{font-size:12px;margin-top:15px}main>.actions>button{font-size:12px;padding:6px 10px;border-color:#ddd}
+@media(max-width:700px){header{padding-left:16px}nav,main{padding-left:12px;padding-right:12px}#cloud-panel{margin:0 12px}.editor-form{grid-template-columns:1fr}.data-table .title-cell{min-width:240px;max-width:260px}.title-button{max-width:235px}.list-tools .new-record{margin-left:0}.list-pager{flex-wrap:wrap}}
+
 </style>
 <header><h1>自媒体工作台</h1><p>补充素材、安排每周选题、制作双语内容、登记发布。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
@@ -13,20 +22,20 @@
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js"></script><script src="cloud-store.js"></script>
+<script src="config.js"></script><script src="cloud-store.js"></script><script src="list-data.js"></script><script src="list-ui.js"></script>
 <script>
 'use strict';
 const lists={
  assets:{title:'素材库',fields:[['title','素材名称','text',true],['type','类型',['照片','视频','录音','文字','参考链接']],['url','素材链接','url'],['notes','素材要点或本地文件名','area']]},
  topics:{title:'每周选题',fields:[['title','选题','text',true],['date','计划日期','date',true],['audience','目标受众','text'],['assets','关联素材','assets'],['channels','目标平台（用逗号分隔）','text'],['notes','内容角度与要求','area']]},
  drafts:{title:'内容制作',fields:[['topic','关联选题','topics',true],['title','稿件名称','text',true],['language','语言',['中文','English']],['format','形式',['图文','视频']],['status','状态',['待制作','待审稿','可发布']],['media','成品链接','url'],['notes','正文、分镜或字幕','area']]},
- posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台','text',true],['date','计划或实际发布日期','date',true],['status','状态',['待发布','已发布']],['url','帖子链接','url']]},
- metrics:{title:'数据追踪',single:'数据记录',fields:[['posts','关联帖子','posts',true],['date','记录日期','date',true],['impressions','累计曝光量','count'],['views','累计浏览或播放','count'],['likes','累计点赞','count'],['comments','累计评论','count'],['saves','累计收藏','count'],['shares','累计分享','count'],['inquiries','累计咨询','count'],['follows','累计带来关注','count'],['notes','复盘备注','area']]},
+ posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台','text',true],['account','账号','text'],['category','内容分类','text'],['date','计划或实际发布日期','date',true],['status','状态',['待发布','已发布']],['url','帖子链接','url']]},
+ metrics:{title:'数据追踪',single:'数据记录',fields:[['posts','关联帖子','posts',true],['date','记录日期','date',true],['impressions','累计曝光量','count'],['views','累计浏览或播放','count'],['likes','累计点赞','count'],['comments','累计评论','count'],['saves','累计收藏','count'],['shares','累计分享','count'],['watching','累计在看','count'],['inquiries','累计咨询','count'],['follows','累计带来关注','count'],['notes','复盘备注','area']]},
  customers:{title:'客户跟进',single:'客户',fields:[['title','客户称呼','text',true],['posts','来源帖子','posts'],['contact','联系方式或账号','text'],['status','阶段',['新咨询','沟通中','已报价','已成交','已交付','已回访','复购','已关闭']],['next','下次跟进日期','date'],['action','下一步','text'],['amount','成交金额（元）','money'],['notes','沟通、交付与回访记录','area']]}
 };
 const empty=()=>Object.fromEntries(Object.keys(lists).map(k=>[k,[]]));
 let data=empty();
-let tab='assets',edit=null,week='';
+let tab='metrics',edit=null,week='';
 const by=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node};
 function action(label,run,cls){const b=el('button',label,cls);b.type='button';b.onclick=run;return b}
@@ -94,11 +103,13 @@ function renderExposureChart(records){
 function render(){
  by('tabs').replaceChildren(...Object.entries(lists).map(([k,v])=>action(v.title,()=>{tab=k;edit=null;render()},tab===k?'active':'')));
  const root=by('main');root.replaceChildren();
- const grid=el('div','','grid');root.append(grid);
- const input=el('section'),records=el('section');grid.append(input,records);
+ const isList=tab==='metrics'||tab==='posts';
+ const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
+ const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);
+ if(isList){input.id='record-editor';input.className='editor-dialog';input.oncancel=event=>{if(dirty&&!confirm('关闭并放弃未保存的编辑？'))event.preventDefault();};input.onclose=()=>{dirty=false;edit=null;};input.append(action('关闭',()=>{if(!dirty||confirm('关闭并放弃未保存的编辑？'))input.close();},'close-editor'));}
  const spec=lists[tab],row=lookup(tab,edit);
  input.append(el('h2',row?'编辑记录':'新增'+(spec.single||{assets:'素材',topics:'选题',drafts:'稿件',posts:'发布记录'}[tab])));
- const form=el('form');input.append(form);
+ const form=el('form');if(isList)form.className='editor-form';input.append(form);
  for(const [name,label,type,required] of spec.fields){
    const wrap=el('label',label),control=el(Array.isArray(type)||lists[type]?'select':type==='area'?'textarea':'input');control.name=name;control.required=!!required;
    if(control.tagName==='INPUT'){const numeric=type==='count'||type==='money';control.type=numeric?'number':type;if(numeric){control.min='0';control.step=type==='money'?'0.01':'1'}}
@@ -106,7 +117,7 @@ function render(){
    if(lists[type]){
      control.multiple=type==='assets';
      if(!control.multiple)control.add(new Option('请选择',''));
-     for(const item of data[type])control.add(new Option(item.title,item.id));
+     for(const item of data[type])control.add(new Option(type==='posts'?[item.platform,item.account,item.title].filter(Boolean).join(' · '):item.title,item.id));
    }
    if(control.multiple){for(const option of control.options)option.selected=(row?.[name]||[]).includes(option.value);}
    else if(row?.[name]!=null)control.value=row[name];
@@ -114,10 +125,10 @@ function render(){
  }
  const submit=el('button','保存','primary');form.append(submit);
  const list=tab;
- if(row)form.append(action('取消编辑',()=>{edit=null;render()}));
+ if(row)form.append(action('取消编辑',()=>{edit=null;dirty=false;render()}));
  form.onsubmit=async e=>{
    e.preventDefault();const values=new FormData(form);
-   const record={id:row?.id||globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36)};
+   const record={...row,id:row?.id||globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36)};
    for(const [name,,type,required] of spec.fields){
      record[name]=type==='assets'?values.getAll(name):values.get(name).trim();
      if(required&&!record[name]){alert('请填写必填项。');return}
@@ -131,17 +142,14 @@ function render(){
    }
    if(await persist({...data,[list]:row?data[list].map(item=>item.id===row.id?record:item):[record,...data[list]]})){edit=null;render()}
  };
- records.append(el('h2',spec.title));
+ records.append(el('h2',isList?(tab==='metrics'?'内容数据':'发文计划'):spec.title));
+ if(isList)renderListTable(records);
  if(tab==='topics'){
    const w=el('input');w.type='date';w.value=week;w.setAttribute('aria-label','选择一周内任意日期');w.onchange=()=>{week=w.value;render()};
    const label=el('label','按周筛选（周一至周日）');label.append(w);records.append(label);
  }
  let rows=data[tab];
- if(tab==='metrics'){
-   renderExposureChart(records);
-   records.append(el('p','每次填写截至记录日期的累计数据。可以按发帖后的第 1、3、7 天更新。','muted'));
-   rows=[...rows].sort((a,b)=>b.date.localeCompare(a.date));
- }
+
  if(tab==='customers'){
    const today=new Intl.DateTimeFormat('sv-SE').format(new Date());
    const pending=rows.filter(item=>item.next&&item.next<=today&&item.status!=='已关闭').length;
@@ -153,8 +161,8 @@ function render(){
    const end=new Date(start);end.setUTCDate(end.getUTCDate()+7);
    rows=rows.filter(item=>{const date=new Date(item.date+'T00:00:00Z');return date>=start&&date<end});
  }
- if(!rows.length)records.append(el('p','这里还没有记录。','muted'));
- for(const item of rows){
+ if(!isList&&!rows.length)records.append(el('p','这里还没有记录。','muted'));
+ for(const item of isList?[]:rows){
    const card=el('article');card.append(el('h3',item.title));
    for(const [name,label,type] of spec.fields){
      if(name==='title'||!item[name]?.length)continue;

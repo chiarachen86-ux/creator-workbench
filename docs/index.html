@@ -36,7 +36,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 const lists={
  assets:{title:'素材库',fields:[['title','素材名称','text',true],['type','类型',['照片','视频','录音','文字','参考链接']],['url','素材链接','url'],['notes','素材要点或本地文件名','area']]},
  topics:{title:'每周选题',fields:[['title','选题','text',true],['date','计划日期','date',true],['assets','关联素材','assets'],['notes','备注','area']]},
- drafts:{title:'内容制作',fields:[['topic','关联选题','topics',true],['title','标题','text',true],['language','语言',['中文','English']],['format','形式',['图文','视频']],['status','状态',['待制作','待审稿','可发布']]]},
+ drafts:{title:'内容制作',fields:[["topic","关联选题","topics",true],["title","标题","text",true],["body","正文","area"],["tags","标签","text"],["imageSource","图片素材链接","url"],["videoSource","视频素材链接","url"]]},
  posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台','text',true],['account','账号','text'],['date','计划或实际发布日期','date',true],['url','帖子链接','url']]},
  metrics:{title:'数据追踪',single:'数据记录',fields:[['posts','关联帖子','posts',true],['date','记录日期','date',true],['views','累计浏览或播放','count'],['likes','累计点赞','count'],['comments','累计评论','count'],['saves','累计收藏','count'],['shares','累计分享','count'],['notes','复盘备注','area']]},
  customers:{title:'客户跟进',single:'客户',fields:[['title','客户称呼','text',true],['posts','来源帖子','posts'],['contact','联系方式或账号','text'],['status','阶段',['新咨询','沟通中','已报价','已成交','已交付','已回访','复购','已关闭']],['next','下次跟进日期','date'],['action','下一步','text'],['amount','成交金额（元）','money'],['notes','沟通、交付与回访记录','area']]}

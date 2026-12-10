@@ -1,6 +1,33 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {selectRows,accounts,accountKey,aggregatePlatforms}=require('../docs/list-data.js');
+const {unifiedMetric}=require('../docs/list-data.js');
+test('chart periods include date boundaries, exclude future posts, and keep all by default',()=>{
+ const {filterPeriod}=require('../docs/list-data.js');
+ const sample={posts:[{id:'old',date:'2026-06-09'},{id:'six',date:'2026-06-10'},{id:'seven',date:'2026-12-04'},{id:'today',date:'2026-12-10'},{id:'future',date:'2026-12-11'}],metrics:[]};
+ assert.equal(filterPeriod(sample),sample);
+ assert.deepEqual(filterPeriod(sample,'7d','2026-12-10').posts.map(row=>row.id),['seven','today']);
+ assert.deepEqual(filterPeriod(sample,'6m','2026-12-10').posts.map(row=>row.id),['six','seven','today']);
+ const monthEnd={posts:[{date:'2026-02-28'},{date:'2026-02-27'}]};
+ assert.equal(filterPeriod(monthEnd,'6m','2026-08-31').posts.length,1);
+});
+test('legacy aliases use one counter, preserve zero and source records',()=>{
+ const source={heartLikes:'12',thumbLikes:'12',messages:'3',saves:'4',shares:'5'};
+ const before=JSON.stringify(source),value=unifiedMetric(source);
+ assert.equal(value.likes,'12');assert.equal(value.comments,'3');assert.equal(value.savesShares,'9');
+ assert.equal(JSON.stringify(source),before);
+ assert.equal(unifiedMetric({...source,likes:'0',comments:'0'}).likes,'0');
+ assert.equal(unifiedMetric({...source,likes:'0',comments:'0'}).comments,'0');
+ assert.equal(unifiedMetric({}).savesShares,undefined);
+ assert.equal(unifiedMetric({saves:'0'}).savesShares,'0');
+ assert.equal(unifiedMetric({likes:'',thumbLikes:'8'}).likes,'8');
+ assert.equal(unifiedMetric(null),null);
+});
+test('unified counters participate in sorting and historical views',()=>{
+ const sample={posts:[{id:'a'},{id:'b'}],metrics:[{id:'x',posts:'a',date:'2026-12-10',heartLikes:'20',saves:'2',shares:'4'},{id:'y',posts:'b',date:'2026-12-10',likes:'10',shares:'9'}]};
+ assert.deepEqual(selectRows(sample,{sort:'likes'}).map(row=>row.post.id),['a','b']);
+ assert.deepEqual(selectRows(sample,{sort:'savesShares',history:true}).map(row=>row.post.id),['b','a']);
+});
 const data={posts:[
  {id:'a',title:'A',date:'2026-12-01',platform:'小红书',account:'同名账号'},
  {id:'b',title:'B',date:'2026-12-02',platform:'公众号',account:'同名账号'},

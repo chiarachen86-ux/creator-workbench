@@ -23,6 +23,38 @@ function renderPlatformComparison(records,state){
   }
   section.append(el('p','随平台、账号和搜索筛选。每篇取最近一次填写该指标的记录；缺失值不计作 0，历史累计记录不重复相加。','chart-help'));records.append(section);
 }
+function renderViewsTreemap(records,state){
+  const section=el('section','','platform-comparison');section.setAttribute('aria-label','各平台浏览量矩形树图');
+  const heading=el('div','','chart-heading');heading.append(el('h3','各平台浏览 / 播放量 · 树图'));
+  const range=el('select');range.setAttribute('aria-label','树图发文日期范围');
+  for(const [value,label] of [['all','全部'],['7d','最近7天'],['6m','最近半年']])range.add(new Option(label,value));
+  range.value=state.treeRange||'all';range.onchange=()=>{state.treeRange=range.value;render();};heading.append(range);section.append(heading);
+  const rows=CreatorList.aggregatePlatforms(CreatorList.filterPeriod(data,state.treeRange||'all'),state,'views');
+  const total=rows.reduce((sum,row)=>sum+row.total,0),fmt=new Intl.NumberFormat('zh-CN');
+  section.append(el('p',(rows.some(row=>row.approximate)?'≈':'')+fmt.format(total)+' 次','chart-total'));
+  const colors=['#185845','#469b7d','#a2c8a0','#b59a52','#6e8fa6','#9c79a0'];
+  const colored=rows.map((row,index)=>({...row,color:colors[index%colors.length]}));
+  if(total>0){
+    const chart=el('div','','views-treemap');chart.setAttribute('aria-hidden','true');
+    const draw=(items,x,y,width,height)=>{
+      if(items.length===1){
+        const row=items[0],tile=el('div','','views-tile');Object.assign(tile.style,{left:x+'%',top:y+'%',width:width+'%',height:height+'%',background:row.color});
+        tile.title=row.name+'：'+fmt.format(row.total);
+        if(width>15&&height>12)tile.append(el('strong',row.name),el('span',(row.approximate?'≈':'')+fmt.format(row.total)));
+        chart.append(tile);return;
+      }
+      const sum=items.reduce((n,row)=>n+row.total,0);let split=1,subtotal=items[0].total;
+      while(split<items.length-1&&Math.abs(subtotal+items[split].total-sum/2)<Math.abs(subtotal-sum/2)){subtotal+=items[split++].total;}
+      const fraction=subtotal/sum;
+      if(width>=height){draw(items.slice(0,split),x,y,width*fraction,height);draw(items.slice(split),x+width*fraction,y,width*(1-fraction),height);}
+      else{draw(items.slice(0,split),x,y,width,height*fraction);draw(items.slice(split),x,y+height*fraction,width,height*(1-fraction));}
+    };
+    draw(colored.filter(row=>row.total>0),0,0,100,100);section.append(chart);
+  }else section.append(el('p','所选发文范围暂无有效浏览 / 播放量。'));
+  const legend=el('ul','','treemap-legend');
+  for(const row of colored){const item=el('li'),dot=el('span','','treemap-dot');dot.style.background=row.color;dot.setAttribute('aria-hidden','true');item.append(dot,el('strong',row.name),el('span',row.tracked?(row.approximate?'≈':'')+fmt.format(row.total)+' 次'+(total?' · '+(row.total/total*100).toFixed(1)+'%':''):'未提供'));legend.append(item);}
+  section.append(legend,el('p','按发文日期筛选，默认全部；每篇取最近一次有效浏览 / 播放量。面积表示占比，小区块数值见图例。','chart-help'));records.append(section);
+}
 function renderListTable(records){
   const state=listStates[tab],view=tab;
   const reset=()=>{state.page=0;state.selected.clear();render();};
@@ -39,7 +71,7 @@ function renderListTable(records){
   const search=el('input');search.type='search';search.placeholder='搜索标题、账号';search.setAttribute('aria-label','搜索内容');search.value=state.search;
   search.onchange=()=>{state.search=search.value;reset();};search.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();state.search=search.value;reset();}};tools.append(search);
   const sorting=el('select');sorting.setAttribute('aria-label','排序方式');
-  for(const [value,label] of [['published','发布时间'],['views','浏览 / 播放'],['likes','点赞'],['shares','分享']])sorting.add(new Option(label,value));
+  for(const [value,label] of [['published','发布时间'],['views','浏览 / 播放'],['likes','点赞'],['savesShares','收藏＋分享']])sorting.add(new Option(label,value));
   sorting.value=state.sort;sorting.onchange=()=>{state.sort=sorting.value;reset();};tools.append(sorting);
   tools.append(action(state.direction==='desc'?'降序 ↓':'升序 ↑',()=>{state.direction=state.direction==='desc'?'asc':'desc';reset();}));
   if(view==='metrics'){
@@ -48,6 +80,7 @@ function renderListTable(records){
   tools.append(action(view==='metrics'?'＋ 新增数据':'＋ 新建内容',()=>showRecord(view),'primary new-record'));
   records.append(tools);
   if(view==='metrics')renderPlatformComparison(records,state);
+  if(view==='metrics'&&!state.platform)renderViewsTreemap(records,state);
   const rows=CreatorList.selectRows(data,{...state,history:view==='metrics'&&state.history});
   const pages=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.min(state.page,pages-1);
   const pageRows=rows.slice(state.page*state.size,(state.page+1)*state.size);
@@ -63,11 +96,10 @@ function renderListTable(records){
   const table=el('table','','data-table');const caption=el('caption',view==='metrics'?'多平台账号内容数据':'多平台账号发布台账');caption.className='sr-only';table.append(caption);
   const head=el('thead'),header=el('tr');head.append(header);table.append(head);
   const fixed=[['title','笔记标题'],['account','账号'],['platform','平台'],['date','发布时间']];
-  const available=[['views','浏览 / 播放'],['likes','点赞'],['heartLikes','爱心赞'],['thumbLikes','拇指赞'],['comments','评论'],['messages','留言'],['saves','收藏'],['shares','分享']].filter(([key])=>rows.some(row=>row.metric?.[key]!=null&&row.metric[key]!==''));
+  const available=[['views','浏览 / 播放'],['likes','点赞'],['comments','评论'],['savesShares','收藏＋分享']].filter(([key])=>rows.some(row=>row.metric?.[key]!=null&&row.metric[key]!==''));
   const fields=[...fixed,...available];if(view==='metrics'&&state.history)fields.push(['recorded','统计日期']);
   const allHead=el('th');allHead.scope='col';const all=el('input');all.type='checkbox';all.setAttribute('aria-label','选择本页内容');all.checked=pageRows.length>0&&pageRows.every(row=>state.selected.has(row.post.id));all.onchange=()=>{for(const row of pageRows){if(all.checked)state.selected.add(row.post.id);else state.selected.delete(row.post.id);}render();};allHead.append(all);header.append(allHead);
   for(const [field,label] of fields){const th=el('th',label);th.scope='col';if(field==='title')th.className='title-cell';header.append(th);}
-  const actionsHead=el('th','操作');actionsHead.scope='col';header.append(actionsHead);
   const body=el('tbody');table.append(body);
   const number=new Intl.NumberFormat('zh-CN');
   for(const {post,metric} of pageRows){
@@ -75,7 +107,7 @@ function renderListTable(records){
     for(const [field] of fields){
       const cell=el('td');
       if(field==='title'){
-        cell.className='title-cell';const title=action(post.title,()=>showRecord('posts',post.id),'title-button');title.title=post.title;cell.append(title);
+        cell.className='title-cell';const title=action(post.title,()=>view==='metrics'?showRecord('metrics',metric?.id||null,post.id):showRecord('posts',post.id),'title-button');title.title='点击编辑'+(view==='metrics'?'数据':'内容')+'：'+post.title;cell.append(title);
       }else if(['status','account','category','platform'].includes(field))cell.append(el('span',post[field]||(field==='account'?'未分配账号':'—'),'tag tag-'+field));
       else if(field==='date')cell.textContent=post.publishedAt?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(post.publishedAt)):post.date||'—';
       else if(field==='recorded')cell.textContent=metric?.date||'未记录';
@@ -85,12 +117,9 @@ function renderListTable(records){
       }
       tr.append(cell);
     }
-    const controls=el('td','','row-controls');
-    controls.append(action(metric?'编辑数据':'记录数据',()=>showRecord('metrics',metric?.id||null,post.id)),action('编辑内容',()=>showRecord('posts',post.id)));
-    if(metric?.notes){const notes=el('details');notes.append(el('summary','备注'),el('p',metric.notes));controls.append(notes);}
-    body.append(tr);tr.append(controls);
+    body.append(tr);
   }
-  if(!pageRows.length){const tr=el('tr'),cell=el('td','没有符合筛选条件的内容。');cell.colSpan=fields.length+2;tr.append(cell);body.append(tr);}
+  if(!pageRows.length){const tr=el('tr'),cell=el('td','没有符合筛选条件的内容。');cell.colSpan=fields.length+1;tr.append(cell);body.append(tr);}
   scroll.append(table);records.append(scroll);
   const pager=el('div','','list-pager');const previous=action('上一页',()=>{state.page--;render();});previous.disabled=state.page===0;const next=action('下一页',()=>{state.page++;render();});next.disabled=state.page>=pages-1;
   const size=el('select');size.setAttribute('aria-label','每页行数');for(const value of [25,50,100])size.add(new Option('每页 '+value+' 行',String(value)));size.value=String(state.size);size.onchange=()=>{state.size=Number(size.value);state.page=0;render();};

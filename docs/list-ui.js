@@ -42,7 +42,7 @@ function renderListTable(records){
   records.append(platformTabs);
   const tools=el('div','','list-tools');
   const account=el('select');account.setAttribute('aria-label','筛选账号');account.add(new Option('全部账号',''));
-  for(const [key,label] of CreatorList.accounts(data.posts,state.platform))account.add(new Option(label,key));
+  for(const [key,label] of CreatorList.accounts([...data.posts,...(data.accountOptions||[])],state.platform))account.add(new Option(label,key));
   account.value=state.account;account.onchange=()=>{state.account=account.value;reset();};tools.append(account);
   const search=el('input');search.type='search';search.placeholder='搜索标题、账号';search.setAttribute('aria-label','搜索内容');search.value=state.search;
   search.onchange=()=>{state.search=search.value;reset();};search.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();state.search=search.value;reset();}};tools.append(search);
@@ -62,10 +62,11 @@ function renderListTable(records){
   records.append(el('p','共 '+new Set(rows.map(row=>row.post.id)).size+' 篇内容 · '+rows.length+' 行'+(state.history&&view==='metrics'?' · 按统计日期展开':' · 每篇显示最新一次统计'),'list-count'));
   const batch=el('div','','batch-tools');
   batch.append(el('span','已选 '+state.selected.size+' 篇'));
-  const batchAccount=el('input');batchAccount.placeholder='为所选内容填写账号';batchAccount.setAttribute('aria-label','批量设置账号');batch.append(batchAccount);
+  const batchAccount=el('select');batchAccount.setAttribute('aria-label','批量设置账号');batchAccount.add(new Option('请选择平台与账号',''));for(const pair of CreatorWorkflow.accountPairs(data,state.platform))batchAccount.add(new Option(pair.platform+' · '+pair.account,JSON.stringify(pair)));batch.append(batchAccount);
   const assign=action('设置账号',async()=>{
-    const name=batchAccount.value.trim();if(!name||!state.selected.size){alert('请先选择内容并填写账号。');return;}
-    if(await persist({...data,posts:data.posts.map(post=>state.selected.has(post.id)?{...post,account:name}:post)})){state.selected.clear();render();}
+    if(!batchAccount.value||!state.selected.size){alert('请先选择内容并选择账号。');return;}const pair=JSON.parse(batchAccount.value);
+    if(data.posts.some(post=>state.selected.has(post.id)&&post.platform!==pair.platform)){alert('所选帖子与账号的平台不同，请按平台分别设置。');return;}
+    if(await persist({...data,posts:data.posts.map(post=>state.selected.has(post.id)?{...post,account:pair.account}:post)})){state.selected.clear();render();}
   });batch.append(assign);
   batch.append(action('删除所选帖子与统计',async()=>{
     const posts=data.posts.filter(post=>state.selected.has(post.id));

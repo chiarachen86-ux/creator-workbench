@@ -3,6 +3,11 @@ const assert=require('node:assert/strict');
 const flow=require('../docs/workflow-data.js');
 const {selectRows}=require('../docs/list-data.js');
 const empty=()=>({assets:[],topics:[],drafts:[],posts:[],metrics:[],customers:[]});
+test('account options remain platform-specific, deduplicate presets and retain existing names',()=>{
+ const data={...empty(),accountOptions:[{platform:'小红书',account:'山野'},{platform:'小红书',account:'淘车'},{platform:'公众号',account:'山野'},{platform:'闲鱼',account:'淘车'}],posts:[{id:'p',platform:'小红书',account:'山野'},{id:'v',platform:'视频号',account:'旧账号'}]};
+ assert.deepEqual(flow.accountOptions(data,'小红书'),['山野','淘车']);assert.deepEqual(flow.accountOptions(data,'公众号'),['山野']);assert.deepEqual(flow.accountOptions(data,''),[]);assert.deepEqual(flow.accountOptions(data,'视频号'),['旧账号']);
+ assert.equal(flow.accountPairs(data).length,5);assert.equal(flow.accountPairs(data,'小红书').length,2);
+});
 test('removing selected posts removes all their snapshots and is exactly reversible',()=>{
  const data={...empty(),posts:[{id:'p',title:'Target'},{id:'keep',title:'Keep'}],metrics:[{id:'m1',posts:'p',date:'2026-01-01'},{id:'m2',posts:'p',date:'2026-01-02'},{id:'keep-m',posts:'keep'}]};
  const before=JSON.stringify(data),next=flow.removePosts(data,['p'],'batch');

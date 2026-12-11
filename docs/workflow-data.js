@@ -86,6 +86,18 @@
     for(const list of ['posts','metrics'])if(batch[list].some(row=>data[list].some(item=>item.id===row.id)))throw new Error('相同记录已存在，请先核对，未覆盖现有数据。');
     return {...data,posts:[...data.posts,...batch.posts],metrics:[...data.metrics,...batch.metrics],workflowTrash:data.workflowTrash.filter(item=>item.id!==id)};
   }
-  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts};
+  function accountOptions(data,platform){
+    if(!platform)return [];
+    return [...new Set([...(data.accountOptions||[]),...data.posts].filter(row=>row.platform===platform).map(row=>(row.account||'').trim()).filter(Boolean))];
+  }
+  function accountPairs(data,platform=''){
+    const pairs=new Map();
+    for(const row of [...(data.accountOptions||[]),...data.posts]){
+      if(!row.platform||!row.account||(platform&&row.platform!==platform))continue;
+      const pair={platform:row.platform,account:row.account.trim()};if(pair.account)pairs.set(JSON.stringify([pair.platform,pair.account]),pair);
+    }
+    return [...pairs.values()];
+  }
+  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs};
   if(typeof module!=='undefined')module.exports=root.CreatorWorkflow;
 })(typeof window!=='undefined'?window:globalThis);

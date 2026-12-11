@@ -34,15 +34,15 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261211-platforms-1"></script><script src="cloud-store.js?v=20261211-platforms-1"></script><script src="list-data.js?v=20261211-platforms-1"></script><script src="list-ui.js?v=20261211-platforms-1"></script><script src="notion-import.js?v=20261211-platforms-1"></script>
-<script src="workflow-data.js?v=20261211-platforms-1"></script><script src="workflow-ui.js?v=20261211-platforms-1"></script>
+<script src="config.js?v=20261211-accounts-1"></script><script src="cloud-store.js?v=20261211-accounts-1"></script><script src="list-data.js?v=20261211-accounts-1"></script><script src="list-ui.js?v=20261211-accounts-1"></script><script src="notion-import.js?v=20261211-accounts-1"></script>
+<script src="workflow-data.js?v=20261211-accounts-1"></script><script src="workflow-ui.js?v=20261211-accounts-1"></script>
 <script>
 'use strict';
 const lists={
  assets:{title:'素材库',fields:[['title','素材名称','text',true],['type','类型',['照片','视频','录音','文字','参考链接']],['url','素材链接','url'],['notes','素材要点或本地文件名','area']]},
  topics:{title:'每周选题',fields:[['title','选题','text',true],['date','计划日期','date',true],['assets','关联素材','assets'],['notes','备注','area']]},
  drafts:{title:'内容制作',fields:[["topic","关联选题","topics",true],["title","标题","text",true],["body","正文","area"],["tags","标签","text"],["imageSource","图片素材链接","url"],["videoSource","视频素材链接","url"]]},
- posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台',['小红书','公众号','闲鱼','抖音','视频号','YouTube'],true],['account','账号','text'],['date','计划或实际发布日期','date',true],['url','帖子链接','url']]},
+ posts:{title:'发布台账',fields:[['draft','关联稿件','drafts'],['title','发布标题','text',true],['platform','平台',['小红书','公众号','闲鱼','抖音','视频号','YouTube'],true],['account','账号','account-options'],['date','计划或实际发布日期','date',true],['url','帖子链接','url']]},
  metrics:{title:'数据追踪',single:'数据记录',fields:[['posts','关联帖子','posts',true],['date','记录日期','date',true],['views','累计浏览或播放','count'],['likes','累计点赞','count'],['comments','累计评论','count'],['saves','累计收藏','count'],['shares','累计分享','count'],['notes','复盘备注','area']]},
  customers:{title:'客户跟进',single:'客户',fields:[['title','客户称呼','text',true],['posts','来源帖子','posts'],['contact','联系方式或账号','text'],['status','阶段',['新咨询','沟通中','已报价','已成交','已交付','已回访','复购','已关闭']],['next','下次跟进日期','date'],['action','下一步','text'],['amount','成交金额（元）','money'],['notes','沟通、交付与回访记录','area']]}
 };
@@ -67,7 +67,7 @@ function validBackup(value){
  return value&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
 }
 function render(){
- by('tabs').replaceChildren(...Object.entries(lists).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;tab=k;edit=null;render()},tab===k?'active':'')));
+ by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk()),...Object.entries(lists).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;tab=k;edit=null;render()},tab===k?'active':'')));
  const root=by('main');root.replaceChildren();renderDailyEntry(root);
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
@@ -77,7 +77,7 @@ function render(){
  input.append(el('h2',row?.id?'编辑记录':'新增'+(spec.single||{assets:'素材',topics:'选题',drafts:'稿件',posts:'发布记录'}[tab])));
  const form=el('form');if(isList)form.className='editor-form';input.append(form);
  for(const [name,label,type,required] of spec.fields){
-   const wrap=el('label',label),control=el(Array.isArray(type)||lists[type]?'select':type==='area'?'textarea':'input');control.name=name;control.required=!!required;
+   const wrap=el('label',label),control=el(Array.isArray(type)||lists[type]||type==='account-options'?'select':type==='area'?'textarea':'input');control.name=name;control.required=!!required;
    if(control.tagName==='INPUT'){const numeric=type==='count'||type==='money';control.type=numeric?'number':type;if(numeric){control.min='0';control.step=type==='money'?'0.01':'1'}}
    if(Array.isArray(type)){
      if(name==='platform')control.add(new Option('请选择平台',''));
@@ -187,7 +187,7 @@ function render(){
 }
 render();
 </script>
-<script src="cloud-ui.js?v=20261211-platforms-1"></script>
+<script src="cloud-ui.js?v=20261211-accounts-1"></script>
 </html>
 
 

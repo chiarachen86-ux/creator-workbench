@@ -32,6 +32,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .platform-tabs button[data-platform].platform-selected{box-shadow:inset 0 0 0 2px currentColor}
 .topic-published{background:#dcfce7;color:#166534;margin-bottom:10px}.topic-unpublished{background:#edf0ef;color:#52665d;margin-bottom:10px}
 .topic-state-button,.publication-tag{border:0;cursor:pointer}.topic-state-button:hover,.publication-tag:hover{box-shadow:inset 0 0 0 1px currentColor}.add-publication-tag{font-size:13px;padding:3px 8px;border-style:dashed}
+.daily-page{width:100%;min-width:0}.daily-page .table-scroll input{width:105px}.daily-page .data-table td:first-child{min-width:240px;max-width:360px;white-space:normal;padding:12px}.daily-page>h2{margin-bottom:16px}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -43,8 +44,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261211-editable-labels-1"></script><script src="cloud-store.js?v=20261211-editable-labels-1"></script><script src="list-data.js?v=20261211-editable-labels-1"></script><script src="list-ui.js?v=20261211-editable-labels-1"></script><script src="notion-import.js?v=20261211-editable-labels-1"></script>
-<script src="workflow-data.js?v=20261211-editable-labels-1"></script><script src="workflow-ui.js?v=20261211-editable-labels-1"></script>
+<script src="config.js?v=20261211-daily-page-1"></script><script src="cloud-store.js?v=20261211-daily-page-1"></script><script src="list-data.js?v=20261211-daily-page-1"></script><script src="list-ui.js?v=20261211-daily-page-1"></script><script src="notion-import.js?v=20261211-daily-page-1"></script>
+<script src="workflow-data.js?v=20261211-daily-page-1"></script><script src="workflow-ui.js?v=20261211-daily-page-1"></script>
 <script>
 'use strict';
 const lists={
@@ -57,7 +58,7 @@ const lists={
 };
 const empty=()=>Object.fromEntries(Object.keys(lists).map(k=>[k,[]]));
 let data=empty();
-let tab='posts',edit=null,week='';
+let tab='daily',edit=null,week='';
 const expandedRecords=new Set();
 const by=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node};
@@ -77,8 +78,8 @@ function validBackup(value){
  return value&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
 }
 function render(){
- by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk()),...Object.entries(lists).filter(([k])=>k!=='metrics').map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
- const root=by('main');root.replaceChildren();renderDailyEntry(root);
+ by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>k!=='metrics').map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
+ const root=by('main');root.replaceChildren();if(tab==='daily'){renderDailyPage(root);return;}renderDailyEntry(root);
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
  const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);
@@ -208,7 +209,7 @@ function render(){
 }
 render();
 </script>
-<script src="cloud-ui.js?v=20261211-editable-labels-1"></script>
+<script src="cloud-ui.js?v=20261211-daily-page-1"></script>
 </html>
 
 

@@ -174,23 +174,25 @@ function renderDailyEntry(root){
 }
 function openDailyDesk(){
   if(dirty&&!confirm('有尚未保存的编辑，是否放弃并打开每日工作台？'))return;
-  dirty=false;edit=null;workflowSeed=null;
-  let dialog=by('daily-desk');if(!dialog){dialog=el('dialog','','daily-desk');dialog.id='daily-desk';document.body.append(dialog);}
-  dialog.replaceChildren();dialog.append(action('关闭',()=>{if(!dialog.dataset.dirty||confirm('放弃本次未保存的数据？'))dialog.close();},'close-editor'),el('h2','每日工作台'),action('管理平台与账号',()=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))return;dialog.close();openAccountManager();}));
-  dialog.dataset.dirty='';dialog.oncancel=event=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))event.preventDefault();};
+  dirty=false;edit=null;workflowSeed=null;tab='daily';render();
+}
+function renderDailyPage(root){
+  const dialog=el('section','','daily-page');root.append(dialog);
+  dialog.append(el('h2','每日工作台'),action('管理平台与账号',()=>{if(dirty&&!confirm('放弃本次未保存的数据？'))return;dirty=false;openAccountManager();}));
+  dialog.dataset.dirty='';
   const work=el('div','','daily-tasks');work.append(el('h3','继续推进内容'));
   const pendingTopics=data.topics.filter(topic=>topic.publicationState==='未发布'||!CreatorWorkflow.topicProgress(data,topic).produced);
   const pendingDrafts=data.drafts.filter(draft=>!data.posts.some(post=>post.draft===draft.id&&post.status==='已发布'));
   for(const [list,rows,label] of [['topics',pendingTopics,'待制作'],['drafts',pendingDrafts,'待发布'],['customers',data.customers.filter(customer=>customer.next&&customer.next<=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())&&customer.status!=='已关闭'),'待跟进']]){
     work.append(el('p',label+' '+rows.length+' 条'));
-    for(const row of rows.slice(0,5))work.append(action(row.title,()=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))return;dialog.close();openWorkflow(list,row.id);}));
+    for(const row of rows.slice(0,5))work.append(action(row.title,()=>openWorkflow(list,row.id)));
   }
   dialog.append(work);
   if(data.workflowTrash?.length){
     const trash=el('details');trash.append(el('summary','已删除记录（可恢复）'));
     for(const batch of data.workflowTrash){
       const line=el('div');line.append(el('p',batch.posts.length+' 篇帖子 · '+batch.metrics.length+' 条统计 · '+batch.posts.map(post=>post.title).join('、')));
-      line.append(action('恢复这批记录',async()=>{if(dialog.dataset.dirty&&!confirm('恢复后将关闭本次未保存输入，继续？'))return;try{if(await persist(CreatorWorkflow.restorePosts(data,batch.id))){dialog.dataset.dirty='';dialog.close();render();}}catch(error){alert(error.message);}}));trash.append(line);
+      line.append(action('恢复这批记录',async()=>{if(dialog.dataset.dirty&&!confirm('恢复后将关闭本次未保存输入，继续？'))return;try{if(await persist(CreatorWorkflow.restorePosts(data,batch.id))){dialog.dataset.dirty='';render();}}catch(error){alert(error.message);}}));trash.append(line);
     }
     dialog.append(trash);
   }
@@ -209,20 +211,19 @@ function openDailyDesk(){
     for(const post of posts){
       const tr=el('tr'),label=el('td');label.append(el('strong',post.title),el('div',[post.platform,post.account||'未分配账号'].join(' · ')));tr.append(label);const entry={posts:post.id,inputs:{}};
       const current=data.metrics.find(metric=>metric.posts===post.id&&metric.date===date.value);
-      for(const field of fields){const cell=el('td'),input=el('input');input.type='number';input.min='0';input.step='1';input.setAttribute('aria-label',post.title+' '+field);input.value=current?.[field]??'';input.oninput=()=>dialog.dataset.dirty='1';entry.inputs[field]=input;cell.append(input);tr.append(cell);}
+      for(const field of fields){const cell=el('td'),input=el('input');input.type='number';input.min='0';input.step='1';input.setAttribute('aria-label',post.title+' '+field);input.value=current?.[field]??'';input.oninput=()=>{dialog.dataset.dirty='1';dirty=true;};entry.inputs[field]=input;cell.append(input);tr.append(cell);}
       entries.push(entry);body.append(tr);
     }
     scroll.append(table);area.append(scroll);
   };
-  const redraw=()=>{if(dialog.dataset.dirty&&!confirm('切换将清空本次未保存输入，继续？'))return false;dialog.dataset.dirty='';draw();return true;};
+  const redraw=()=>{if(dialog.dataset.dirty&&!confirm('切换将清空本次未保存输入，继续？'))return false;dialog.dataset.dirty='';dirty=false;draw();return true;};
   let previousRange=range.value,previousDate=date.value;
   range.onchange=()=>{if(redraw())previousRange=range.value;else range.value=previousRange;};date.onchange=()=>{if(redraw())previousDate=date.value;else date.value=previousDate;};draw();
   dialog.append(action('保存本次数据',async()=>{
     try{
       const values=entries.map(entry=>({posts:entry.posts,...Object.fromEntries(Object.entries(entry.inputs).map(([key,input])=>[key,input.value]))}));
       const next=CreatorWorkflow.weeklySave(data,values,date.value,()=>crypto.randomUUID());
-      if(await persist(next)){dialog.dataset.dirty='';dialog.close();render();}
+      if(await persist(next)){dialog.dataset.dirty='';render();}
     }catch(error){alert(error.message);}
   },'primary'),el('p','每7天提示补录一次。保存后更新数据一览和图表，保留此前日期的历史统计。','muted'));
-  dialog.showModal();
 }

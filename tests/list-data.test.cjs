@@ -2,6 +2,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {selectRows,accounts,accountKey,aggregatePlatforms}=require('../docs/list-data.js');
 const {unifiedMetric}=require('../docs/list-data.js');
+test('publication range limits posts and leaves their own historical snapshots available',()=>{
+ const sample={posts:[{id:'old',date:'2026-12-01'},{id:'current',date:'2026-12-11'}],metrics:[{id:'m',posts:'current',date:'2026-12-12',views:'5'}]};
+ assert.deepEqual(selectRows(sample,{dateFrom:'2026-12-07',dateTo:'2026-12-13',history:true}).map(row=>row.post.id),['current']);
+});
 test('account chart separates accounts and platforms and uses latest valid views once per post',()=>{
  const {aggregateAccounts}=require('../docs/list-data.js');
  const sample={posts:[

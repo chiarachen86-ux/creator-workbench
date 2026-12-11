@@ -55,6 +55,7 @@ function renderListTable(records){
   }
   tools.append(action('＋ 登记发布',()=>showRecord('posts'),'primary new-record'),action('＋ 录入数据',()=>showRecord('metrics')));
   records.append(tools);
+  if(state.dateFrom||state.dateTo)records.append(action('发文范围：'+(state.dateFrom||'不限')+' 至 '+(state.dateTo||'不限')+' · 清除',()=>{state.dateFrom='';state.dateTo='';reset();}));
   if(!state.platform)renderViewsBars(records,state);
   const rows=CreatorList.selectRows(data,{...state,history:state.history});
   const pages=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.min(state.page,pages-1);

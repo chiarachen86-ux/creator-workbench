@@ -51,7 +51,8 @@ function renderWorkflow(target,list,row){
   for(const key of Object.keys(lists))counts.append(el('span',lists[key].title+' '+related[key].length,related[key].length?'workflow-done':''));
   box.append(counts);
   const actions=el('div','','actions');
-  const transitions={assets:[['topics','用此素材建选题']],topics:[['drafts','制作内容']],drafts:[['posts','登记发布']],posts:[['metrics','记录数据'],['customers','登记客户']]};
+  const transitions={assets:[['topics','用此素材建选题']],topics:[['drafts','制作内容']],posts:[['metrics','记录数据'],['customers','登记客户']]};
+  if(list==='drafts'&&row.id)actions.append(action('登记',()=>continueWorkflow('drafts',row,'posts')),action('发布',()=>editDraftPublication(row,null,null,{publishNow:true}),'primary'));
   if(list==='topics'&&CreatorWorkflow.topicProgress(data,row).published&&CreatorWorkflow.topicProgress(data,row).posts.length){
     const post=CreatorWorkflow.topicProgress(data,row).posts[0];actions.append(action('查看已发布帖子',()=>openWorkflow('posts',post.id),'primary'));
   }else if(row.id)for(const [next,label] of transitions[list]||[])actions.append(action(label,()=>continueWorkflow(list,row,next),'primary'));
@@ -95,7 +96,7 @@ function renderTopicLabels(target,topic){
     target.append(action(progress.published?'已发布 · 平台与账号待关联':'未发布',()=>editTopicState(topic),'tag topic-state-button '+(progress.published?'topic-published':'topic-unpublished')));
   }
 }
-function wirePublishForm(form,draft,{newEntry=false,postId=null,pendingTarget=null}={}){
+function wirePublishForm(form,draft,{newEntry=false,postId=null,pendingTarget=null,forcePublished=false}={}){
   const section=el('fieldset','','publish-form');section.append(el('legend','发布标签与同步'));
   const add=(name,label,type='text')=>{const wrap=el('label',label),input=el(type==='select'?'select':'input');input.name=name;if(type!=='select')input.type=type;wrap.append(input);section.append(wrap);return input;};
   const platform=add('publish-platform','发布平台','select');platform.add(new Option('请选择平台',''));
@@ -111,7 +112,7 @@ function wirePublishForm(form,draft,{newEntry=false,postId=null,pendingTarget=nu
   function toggle(){const published=state.value==='published';for(const input of [date,url]){input.parentElement.hidden=!published;input.disabled=!published;}account.parentElement.hidden=!platform.value;account.disabled=!platform.value;platform.required=published;date.required=published;}
   existing.onchange=()=>load(linked.find(post=>post.id===existing.value));
   state.onchange=toggle;
-  platform.onchange=()=>{existing.value='';state.value='pending';populateAccountSelect(account,platform.value);date.value='';url.value='';toggle();};
+  platform.onchange=()=>{existing.value='';state.value=forcePublished?'published':'pending';populateAccountSelect(account,platform.value);date.value='';url.value='';toggle();};
   const initial=postId?linked.find(post=>post.id===postId):!newEntry&&linked.length===1?linked[0]:null;
   load(initial);if(initial)existing.value=initial.id;
   if(pendingTarget){platform.value=pendingTarget.platform;populateAccountSelect(account,platform.value,pendingTarget.account||'');toggle();}
@@ -141,11 +142,11 @@ function editTopicState(topic){
   form.onsubmit=async event=>{event.preventDefault();const current=lookup('topics',topic.id);if(!current){alert('选题已移除，请重新读取。');return;}const next={...current};if(select.value==='自动识别')delete next.publicationState;else next.publicationState=select.value;if(await persist({...data,topics:data.topics.map(row=>row.id===topic.id?next:row)})){dialog.close();render();}};
   dialog.showModal();
 }
-function editDraftPublication(draft,postId=null,pendingTarget=null){
+function editDraftPublication(draft,postId=null,pendingTarget=null,{publishNow=false}={}){
   if(dirty&&!confirm('有尚未保存的编辑，是否放弃并编辑发布标签？'))return;dirty=false;
   let dialog=by('publication-editor');if(!dialog){dialog=el('dialog');dialog.id='publication-editor';document.body.append(dialog);}
-  dialog.replaceChildren();dialog.append(el('h2',postId?'修改发布标签':'添加发布标签'),el('p',draft.title));
-  const form=el('form'),save=el('button','保存发布标签','primary');form.append(save,action('取消',()=>dialog.close()));wirePublishForm(form,draft,{newEntry:!postId,postId,pendingTarget});form.elements.namedItem('publish-platform').required=true;dialog.append(form);
+  dialog.replaceChildren();dialog.append(el('h2',publishNow?'发布':postId?'修改发布标签':'添加发布标签'),el('p',draft.title));
+  const form=el('form'),save=el('button',publishNow?'确认登记发布':'保存发布标签','primary');form.append(save,action('取消',()=>dialog.close()));wirePublishForm(form,draft,{newEntry:!postId,postId,pendingTarget,forcePublished:publishNow});form.elements.namedItem('publish-platform').required=true;if(publishNow){const state=form.elements.namedItem('publish-state');state.value='published';state.onchange();}dialog.append(form);
   form.onsubmit=async event=>{event.preventDefault();try{const current=lookup('drafts',draft.id);if(!current)throw new Error('稿件已移除，请重新读取。');const record={...current};let next={...data,drafts:data.drafts.map(row=>row.id===draft.id?record:row)};next=applyPublishForm(form,next,record);if(await persist(next)){dialog.close();render();}}catch(error){alert(error.message);}};
   dialog.showModal();
 }
@@ -179,7 +180,7 @@ function wireWorkflowForm(form,list,row,panel){
 }
 function dailyDue(){
   const last=data.workflowMeta?.weeklyEntryDate;
-  return !last||Date.now()-new Date(last+'T00:00:00+08:00').getTime()>=7*86400000;
+  return !last||last<CreatorWorkflow.weeklySummary(data).from;
 }
 function renderDailyEntry(root){
   if(dailyDue()){const bar=el('div','','daily-entry');bar.append(el('span','每日工作台：待补录上周发布帖子的最新数据','muted'));root.append(bar);}
@@ -192,6 +193,12 @@ function renderDailyPage(root){
   const dialog=el('section','','daily-page');root.append(dialog);
   dialog.append(el('h2','每日工作台'),action('管理平台与账号',()=>{if(dirty&&!confirm('放弃本次未保存的数据？'))return;dirty=false;openAccountManager();}));
   dialog.dataset.dirty='';
+  const weekly=CreatorWorkflow.weeklySummary(data),summary=el('div','','weekly-summary');
+  summary.append(el('p','本周 '+weekly.from+' 至 '+weekly.to,'muted'));
+  summary.append(action('本周待发布 '+weekly.pending.length+' 篇',()=>{if(dirty&&!confirm('放弃未保存的数据并查看本周选题？'))return;dirty=false;workflowSeed=null;edit=null;topicOnlyUnpublished=true;tab='topics';week=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());render();},'weekly-count'));
+  summary.append(action('本周已发布 '+weekly.published.length+' 篇',()=>{if(dirty&&!confirm('放弃未保存的数据并查看本周帖子？'))return;dirty=false;workflowSeed=null;edit=null;const state=listStates.posts;Object.assign(state,{platform:'',account:'',search:'',history:false,dateFrom:weekly.from,dateTo:weekly.to,page:0});state.selected.clear();tab='posts';render();},'weekly-count'));
+  summary.append(action('待跟进客户 '+weekly.customers.length+' 位',()=>openWorkflow('customers'),'weekly-count'));
+  summary.append(el('p','待发布按本周未完成选题计数；已发布按平台帖子记录计数。每周一提醒补录上周数据并检查客户跟进。','muted'));dialog.append(summary);
   const work=el('div','','daily-tasks');work.append(el('h3','继续推进内容'));
   const pendingTopics=data.topics.filter(topic=>topic.publicationState==='未发布'||!CreatorWorkflow.topicProgress(data,topic).produced);
   const pendingDrafts=data.drafts.filter(draft=>!data.posts.some(post=>post.draft===draft.id&&post.status==='已发布'));
@@ -237,5 +244,5 @@ function renderDailyPage(root){
       const next=CreatorWorkflow.weeklySave(data,values,date.value,()=>crypto.randomUUID());
       if(await persist(next)){dialog.dataset.dirty='';render();}
     }catch(error){alert(error.message);}
-  },'primary'),el('p','每7天提示补录一次。保存后更新数据一览和图表，保留此前日期的历史统计。','muted'));
+  },'primary'),el('p','每周一提醒补录上周数据并检查客户跟进。保存后更新数据一览和图表，保留此前日期的历史统计。','muted'));
 }

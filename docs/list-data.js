@@ -30,11 +30,12 @@
     if(engagement.length)result.savesShares=String(engagement.reduce((sum,value)=>sum+Number(value),0));
     return result;
   }
-  function selectRows(data,{platform='',account='',search='',history=false,sort='published',direction='desc'}={}){
+  function selectRows(data,{platform='',account='',search='',history=false,sort='published',direction='desc',dateFrom='',dateTo=''}={}){
     const grouped=new Map();
     for(const metric of data.metrics){const entries=grouped.get(metric.posts)||[];entries.push(metric);grouped.set(metric.posts,entries);}
     let rows=[];
     for(const post of data.posts){
+      if(dateFrom||dateTo){const day=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date||'';if(!day||(dateFrom&&day<dateFrom)||(dateTo&&day>dateTo))continue;}
       if(platform&&clean(post.platform)!==platform)continue;
       if(account&&accountKey(post)!==account)continue;
       if(search&&![post.title,post.account,post.platform].some(value=>clean(value).toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())))continue;

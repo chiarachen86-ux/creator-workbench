@@ -108,6 +108,14 @@
     const published=topic.publicationState==='已发布'||(topic.publicationState!=='未发布'&&posts.length>0);
     return {published,produced:drafts.length>0||published,posts};
   }
-  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs,topicProgress};
+  function weeklySummary(data,today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())){
+    const first=new Date(today+'T00:00:00Z');first.setUTCDate(first.getUTCDate()-(first.getUTCDay()+6)%7);const last=new Date(first);last.setUTCDate(last.getUTCDate()+6);
+    const from=first.toISOString().slice(0,10),to=last.toISOString().slice(0,10),inside=day=>day&&day>=from&&day<=to;
+    const pending=data.topics.filter(topic=>inside(topic.date)&&!topicProgress(data,topic).published);
+    const published=data.posts.filter(post=>{const date=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date;return (!post.status||post.status==='已发布')&&inside(date);});
+    const customers=data.customers.filter(customer=>customer.next&&customer.next<=today&&customer.status!=='已关闭');
+    return {from,to,pending,published,customers};
+  }
+  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs,topicProgress,weeklySummary};
   if(typeof module!=='undefined')module.exports=root.CreatorWorkflow;
 })(typeof window!=='undefined'?window:globalThis);

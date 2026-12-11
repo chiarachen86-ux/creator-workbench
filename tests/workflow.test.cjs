@@ -3,6 +3,10 @@ const assert=require('node:assert/strict');
 const flow=require('../docs/workflow-data.js');
 const {selectRows}=require('../docs/list-data.js');
 const empty=()=>({assets:[],topics:[],drafts:[],posts:[],metrics:[],customers:[]});
+test('weekly dashboard counts only this week, separates planned topics and platform posts, and lists due clients',()=>{
+ const data={...empty(),topics:[{id:'todo',date:'2026-12-13'},{id:'done',date:'2026-12-10',publishedPost:'p'},{id:'next',date:'2026-12-15'},{id:'past',date:'2026-12-01'}],posts:[{id:'p',date:'2026-12-11',status:'已发布'},{id:'old',date:'2026-11-01'},{id:'planned',date:'2026-12-12',status:'待发布'}],customers:[{id:'due',next:'2026-12-11'},{id:'future',next:'2026-12-12'},{id:'closed',next:'2026-12-01',status:'已关闭'}]};
+ const summary=flow.weeklySummary(data,'2026-12-11');assert.equal(summary.from,'2026-12-07');assert.equal(summary.to,'2026-12-13');assert.deepEqual(summary.pending.map(row=>row.id),['todo']);assert.deepEqual(summary.published.map(row=>row.id),['p']);assert.deepEqual(summary.customers.map(row=>row.id),['due']);
+});
 test('manual topic progress overrides detection without deleting published posts or snapshots',()=>{
  const data={...empty(),topics:[{id:'t'}],drafts:[{id:'d',topic:'t'}],posts:[{id:'p',draft:'d',status:'已发布'}],metrics:[{id:'m',posts:'p'}]};
  const before=JSON.stringify(data);

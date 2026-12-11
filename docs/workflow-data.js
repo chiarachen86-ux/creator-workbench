@@ -24,6 +24,10 @@
       for(const child of childTypes)for(const item of data[child]||[]){
         if(parents(data,child,item).some(([parent,value])=>parent===type&&value.id===record.id))downstream(child,item);
       }
+      if(type==='topics'&&record.publishedPost){
+        const post=find(data,'posts',record.publishedPost);
+        if(post){const draft=find(data,'drafts',post.draft);if(draft&&!result.drafts.some(item=>item.id===draft.id))result.drafts.push(draft);downstream('posts',post);}
+      }
     }
     downstream(...anchor);for(const name of names)result[name]=result[name].filter(item=>item.id);return result;
   }
@@ -98,6 +102,11 @@
     }
     return [...pairs.values()];
   }
-  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs};
+  function topicProgress(data,topic){
+    const drafts=data.drafts.filter(draft=>draft.topic===topic.id);
+    const posts=data.posts.filter(post=>(post.id===topic.publishedPost||drafts.some(draft=>draft.id===post.draft))&&(!post.status||post.status==='已发布'));
+    return {published:posts.length>0,produced:drafts.length>0||posts.length>0,posts};
+  }
+  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs,topicProgress};
   if(typeof module!=='undefined')module.exports=root.CreatorWorkflow;
 })(typeof window!=='undefined'?window:globalThis);

@@ -37,7 +37,7 @@ function renderListTable(records){
   const platformTabs=el('div','','platform-tabs');platformTabs.setAttribute('aria-label','平台视图');
   const platforms=[...new Set(['公众号','小红书','闲鱼','抖音','视频号',...data.posts.map(post=>(post.platform||'').trim()).filter(Boolean)])];
   for(const name of ['',...platforms]){
-    const button=action(name||'全部平台',()=>{state.platform=name;state.account='';reset();},state.platform===name?'platform-selected':'');button.setAttribute('aria-pressed',String(state.platform===name));platformTabs.append(button);
+    const button=action(name||'全部平台',()=>{state.platform=name;state.account='';reset();},state.platform===name?'platform-selected':'');button.setAttribute('aria-pressed',String(state.platform===name));button.dataset.platform=name;platformTabs.append(button);
   }
   records.append(platformTabs);
   const tools=el('div','','list-tools');
@@ -75,7 +75,7 @@ function renderListTable(records){
     try{const next=CreatorWorkflow.removePosts(data,posts.map(post=>post.id),crypto.randomUUID());if(await persist(next)){state.selected.clear();render();}}catch(error){alert(error.message);}
   }));records.append(batch);
   const scroll=el('div','','table-scroll');scroll.tabIndex=0;scroll.setAttribute('aria-label','内容数据列表，可横向滚动');
-  const table=el('table','','data-table');const caption=el('caption','发布与数据台账');caption.className='sr-only';table.append(caption);
+  const table=el('table','','data-table');const caption=el('caption','数据一览');caption.className='sr-only';table.append(caption);
   const head=el('thead'),header=el('tr');head.append(header);table.append(head);
   const fixed=[['title','笔记标题'],['account','账号'],['platform','平台'],['date','发布时间']];
   const available=[['views','浏览 / 播放'],['likes','点赞'],['comments','评论'],['savesShares','收藏＋分享']].filter(([key])=>rows.some(row=>row.metric?.[key]!=null&&row.metric[key]!==''));
@@ -90,7 +90,7 @@ function renderListTable(records){
       const cell=el('td');
       if(field==='title'){
         cell.className='title-cell';const title=action(post.title,()=>showRecord('posts',post.id),'title-button');title.title='点击编辑发布记录：'+post.title;cell.append(title);
-      }else if(['status','account','category','platform'].includes(field))cell.append(el('span',post[field]||(field==='account'?'未分配账号':'—'),'tag tag-'+field));
+      }else if(['status','account','category','platform'].includes(field)){const tag=el('span',post[field]||(field==='account'?'未分配账号':'—'),'tag tag-'+field);if(field==='platform')tag.dataset.platform=post.platform||'';cell.append(tag);}
       else if(field==='date')cell.textContent=post.publishedAt?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(post.publishedAt)):post.date||'—';
       else if(field==='recorded')cell.textContent=metric?.date||'未记录';
       else{

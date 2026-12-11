@@ -3,6 +3,12 @@ const assert=require('node:assert/strict');
 const flow=require('../docs/workflow-data.js');
 const {selectRows}=require('../docs/list-data.js');
 const empty=()=>({assets:[],topics:[],drafts:[],posts:[],metrics:[],customers:[]});
+test('an existing published post can complete a second topic without reassigning or duplicating its draft',()=>{
+ const data={...empty(),topics:[{id:'original'},{id:'second',publishedPost:'post'},{id:'pending'}],drafts:[{id:'draft',topic:'original'}],posts:[{id:'post',draft:'draft',status:'已发布'}]};
+ const before=JSON.stringify(data);assert.equal(flow.topicProgress(data,data.topics[0]).published,true);assert.equal(flow.topicProgress(data,data.topics[1]).published,true);assert.equal(flow.topicProgress(data,data.topics[2]).produced,false);
+ const related=flow.related(data,'topics',data.topics[1]);assert.equal(related.posts.length,1);assert.equal(related.drafts[0].id,'draft');assert.equal(JSON.stringify(data),before);
+ assert.equal(flow.topicProgress({...data,posts:[]},data.topics[1]).published,false);
+});
 test('account options remain platform-specific, deduplicate presets and retain existing names',()=>{
  const data={...empty(),accountOptions:[{platform:'小红书',account:'山野'},{platform:'小红书',account:'淘车'},{platform:'公众号',account:'山野'},{platform:'闲鱼',account:'淘车'}],posts:[{id:'p',platform:'小红书',account:'山野'},{id:'v',platform:'视频号',account:'旧账号'}]};
  assert.deepEqual(flow.accountOptions(data,'小红书'),['山野','淘车']);assert.deepEqual(flow.accountOptions(data,'公众号'),['山野']);assert.deepEqual(flow.accountOptions(data,''),[]);assert.deepEqual(flow.accountOptions(data,'视频号'),['旧账号']);

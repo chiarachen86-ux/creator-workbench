@@ -52,7 +52,9 @@ function renderWorkflow(target,list,row){
   box.append(counts);
   const actions=el('div','','actions');
   const transitions={assets:[['topics','用此素材建选题']],topics:[['drafts','制作内容']],drafts:[['posts','登记发布']],posts:[['metrics','记录数据'],['customers','登记客户']]};
-  if(row.id)for(const [next,label] of transitions[list]||[])actions.append(action(label,()=>continueWorkflow(list,row,next),'primary'));
+  if(list==='topics'&&CreatorWorkflow.topicProgress(data,row).published){
+    const post=CreatorWorkflow.topicProgress(data,row).posts[0];actions.append(action('查看已发布帖子',()=>openWorkflow('posts',post.id),'primary'));
+  }else if(row.id)for(const [next,label] of transitions[list]||[])actions.append(action(label,()=>continueWorkflow(list,row,next),'primary'));
   if(list==='metrics'||list==='customers'){
     const post=lookup('posts',row.posts);
     if(post)actions.append(action('查看发布内容',()=>openWorkflow('posts',post.id)));
@@ -75,8 +77,8 @@ function renderWorkflow(target,list,row){
 }
 function renderDraftLabels(target,draft){
   const labels=el('div','','workflow-labels'),posts=data.posts.filter(post=>post.draft===draft.id&&post.status==='已发布');
-  if(draft.publishPlatform&&!posts.some(post=>post.platform===draft.publishPlatform))labels.append(el('span',draft.publishPlatform+' · 待发布','tag'));
-  for(const post of posts)labels.append(el('span',[post.platform,post.account||'未分配账号','已发布'].join(' · '),'tag'));
+  if(draft.publishPlatform&&!posts.some(post=>post.platform===draft.publishPlatform)){const tag=el('span',draft.publishPlatform+' · 待发布','tag');tag.dataset.platform=draft.publishPlatform;labels.append(tag);}
+  for(const post of posts){const tag=el('span',[post.platform,post.account||'未分配账号','已发布'].join(' · '),'tag');tag.dataset.platform=post.platform;labels.append(tag);}
   if(!posts.length&&!draft.publishPlatform)labels.append(el('span','待选择发布平台','muted'));
   target.append(labels);
 }
@@ -98,7 +100,7 @@ function wirePublishForm(form,draft){
   state.onchange=toggle;
   platform.onchange=()=>{existing.value='';state.value='pending';populateAccountSelect(account,platform.value);date.value='';url.value='';toggle();};
   load(linked.length===1?linked[0]:null);if(linked.length===1)existing.value=linked[0].id;
-  section.append(el('p','选择平台并标记已发布后保存，自动关联发布与数据台账。其他平台请单独登记，未提供的统计不会填成 0。','muted'));
+  section.append(el('p','选择平台并标记已发布后保存，自动关联数据一览。其他平台请单独登记，未提供的统计不会填成 0。','muted'));
   form.insertBefore(section,form.querySelector('button'));
 }
 function applyPublishForm(form,next,record){
@@ -154,7 +156,7 @@ function openDailyDesk(){
   dialog.replaceChildren();dialog.append(action('关闭',()=>{if(!dialog.dataset.dirty||confirm('放弃本次未保存的数据？'))dialog.close();},'close-editor'),el('h2','每日工作台'),action('管理平台与账号',()=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))return;dialog.close();openAccountManager();}));
   dialog.dataset.dirty='';dialog.oncancel=event=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))event.preventDefault();};
   const work=el('div','','daily-tasks');work.append(el('h3','继续推进内容'));
-  const pendingTopics=data.topics.filter(topic=>!data.drafts.some(draft=>draft.topic===topic.id));
+  const pendingTopics=data.topics.filter(topic=>!CreatorWorkflow.topicProgress(data,topic).produced);
   const pendingDrafts=data.drafts.filter(draft=>!data.posts.some(post=>post.draft===draft.id&&post.status==='已发布'));
   for(const [list,rows,label] of [['topics',pendingTopics,'待制作'],['drafts',pendingDrafts,'待发布'],['customers',data.customers.filter(customer=>customer.next&&customer.next<=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())&&customer.status!=='已关闭'),'待跟进']]){
     work.append(el('p',label+' '+rows.length+' 条'));
@@ -198,6 +200,6 @@ function openDailyDesk(){
       const next=CreatorWorkflow.weeklySave(data,values,date.value,()=>crypto.randomUUID());
       if(await persist(next)){dialog.dataset.dirty='';dialog.close();render();}
     }catch(error){alert(error.message);}
-  },'primary'),el('p','每7天提示补录一次。保存后更新发布与数据和图表，保留此前日期的历史统计。','muted'));
+  },'primary'),el('p','每7天提示补录一次。保存后更新数据一览和图表，保留此前日期的历史统计。','muted'));
   dialog.showModal();
 }

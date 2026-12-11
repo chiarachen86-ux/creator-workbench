@@ -56,7 +56,7 @@ function wirePublishForm(form,draft){
   const section=el('fieldset','','publish-form');section.append(el('legend','发布标签与同步'));
   const add=(name,label,type='text')=>{const wrap=el('label',label),input=el(type==='select'?'select':'input');input.name=name;if(type!=='select')input.type=type;wrap.append(input);section.append(wrap);return input;};
   const platform=add('publish-platform','发布平台','select');platform.add(new Option('请选择平台',''));
-  const known=new Set(['小红书','公众号','抖音','视频号','YouTube',...data.posts.map(post=>post.platform).filter(Boolean),draft?.publishPlatform].filter(Boolean));
+  const known=new Set(['小红书','公众号','闲鱼','抖音','视频号','YouTube',...data.posts.map(post=>post.platform).filter(Boolean),draft?.publishPlatform].filter(Boolean));
   for(const value of known)platform.add(new Option(value,value));
   const state=add('publish-state','发布标签','select');state.add(new Option('待发布','pending'));state.add(new Option('已发布','published'));
   const account=add('publish-account','发布账号'),date=add('publish-date','实际发布日期','date'),url=add('publish-url','已发布帖子链接','url');

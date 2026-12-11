@@ -35,7 +35,7 @@ function renderListTable(records){
   const state=listStates[tab],view=tab;
   const reset=()=>{state.page=0;state.selected.clear();render();};
   const platformTabs=el('div','','platform-tabs');platformTabs.setAttribute('aria-label','平台视图');
-  const platforms=[...new Set(['公众号','小红书','抖音','视频号',...data.posts.map(post=>(post.platform||'').trim()).filter(Boolean)])];
+  const platforms=[...new Set(['公众号','小红书','闲鱼','抖音','视频号',...data.posts.map(post=>(post.platform||'').trim()).filter(Boolean)])];
   for(const name of ['',...platforms]){
     const button=action(name||'全部平台',()=>{state.platform=name;state.account='';reset();},state.platform===name?'platform-selected':'');button.setAttribute('aria-pressed',String(state.platform===name));platformTabs.append(button);
   }

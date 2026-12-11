@@ -31,6 +31,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .tag[data-platform="公众号"],.platform-tabs button[data-platform="公众号"]{background:#dcfce7;color:#166534}
 .platform-tabs button[data-platform].platform-selected{box-shadow:inset 0 0 0 2px currentColor}
 .topic-published{background:#dcfce7;color:#166534;margin-bottom:10px}.topic-unpublished{background:#edf0ef;color:#52665d;margin-bottom:10px}
+.topic-state-button,.publication-tag{border:0;cursor:pointer}.topic-state-button:hover,.publication-tag:hover{box-shadow:inset 0 0 0 1px currentColor}.add-publication-tag{font-size:13px;padding:3px 8px;border-style:dashed}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -42,8 +43,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261211-labels-overview-1"></script><script src="cloud-store.js?v=20261211-labels-overview-1"></script><script src="list-data.js?v=20261211-labels-overview-1"></script><script src="list-ui.js?v=20261211-labels-overview-1"></script><script src="notion-import.js?v=20261211-labels-overview-1"></script>
-<script src="workflow-data.js?v=20261211-labels-overview-1"></script><script src="workflow-ui.js?v=20261211-labels-overview-1"></script>
+<script src="config.js?v=20261211-editable-labels-1"></script><script src="cloud-store.js?v=20261211-editable-labels-1"></script><script src="list-data.js?v=20261211-editable-labels-1"></script><script src="list-ui.js?v=20261211-editable-labels-1"></script><script src="notion-import.js?v=20261211-editable-labels-1"></script>
+<script src="workflow-data.js?v=20261211-editable-labels-1"></script><script src="workflow-ui.js?v=20261211-editable-labels-1"></script>
 <script>
 'use strict';
 const lists={
@@ -152,7 +153,7 @@ function render(){
    if(compact){
      const key=tab+':'+item.id,heading=el('h3'),toggle=action(item.title,()=>{const open=content.hidden;content.hidden=!open;toggle.setAttribute('aria-expanded',String(open));if(open)expandedRecords.add(key);else expandedRecords.delete(key);},'compact-record-title');
      content=el('div','','compact-record-details');content.id='details-'+tab+'-'+item.id;content.hidden=!expandedRecords.has(key);toggle.setAttribute('aria-expanded',String(!content.hidden));toggle.setAttribute('aria-controls',content.id);heading.append(toggle);card.append(heading);
-     if(tab==='topics'){const published=CreatorWorkflow.topicProgress(data,item).published;card.append(el('span',published?'已发布':'未发布','tag '+(published?'topic-published':'topic-unpublished')));}
+     if(tab==='topics'){const published=CreatorWorkflow.topicProgress(data,item).published;card.append(action(published?'已发布':'未发布',()=>editTopicState(item),'tag topic-state-button '+(published?'topic-published':'topic-unpublished')));}
      if(tab==='drafts')renderDraftLabels(card,item);
      const links=tab==='assets'?[[item.title,item.url]]:tab==='topics'?(item.assets||[]).map(id=>lookup('assets',id)).filter(Boolean).map(asset=>[asset.title,asset.url]):[['图片素材',item.imageSource],['视频素材',item.videoSource]];
      const shown=new Set();
@@ -207,7 +208,7 @@ function render(){
 }
 render();
 </script>
-<script src="cloud-ui.js?v=20261211-labels-overview-1"></script>
+<script src="cloud-ui.js?v=20261211-editable-labels-1"></script>
 </html>
 
 

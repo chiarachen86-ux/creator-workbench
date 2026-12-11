@@ -52,7 +52,7 @@ function renderWorkflow(target,list,row){
   box.append(counts);
   const actions=el('div','','actions');
   const transitions={assets:[['topics','用此素材建选题']],topics:[['drafts','制作内容']],drafts:[['posts','登记发布']],posts:[['metrics','记录数据'],['customers','登记客户']]};
-  if(list==='topics'&&CreatorWorkflow.topicProgress(data,row).published){
+  if(list==='topics'&&CreatorWorkflow.topicProgress(data,row).published&&CreatorWorkflow.topicProgress(data,row).posts.length){
     const post=CreatorWorkflow.topicProgress(data,row).posts[0];actions.append(action('查看已发布帖子',()=>openWorkflow('posts',post.id),'primary'));
   }else if(row.id)for(const [next,label] of transitions[list]||[])actions.append(action(label,()=>continueWorkflow(list,row,next),'primary'));
   if(list==='metrics'||list==='customers'){
@@ -77,12 +77,13 @@ function renderWorkflow(target,list,row){
 }
 function renderDraftLabels(target,draft){
   const labels=el('div','','workflow-labels'),posts=data.posts.filter(post=>post.draft===draft.id&&post.status==='已发布');
-  if(draft.publishPlatform&&!posts.some(post=>post.platform===draft.publishPlatform)){const tag=el('span',draft.publishPlatform+' · 待发布','tag');tag.dataset.platform=draft.publishPlatform;labels.append(tag);}
-  for(const post of posts){const tag=el('span',[post.platform,post.account||'未分配账号','已发布'].join(' · '),'tag');tag.dataset.platform=post.platform;labels.append(tag);}
-  if(!posts.length&&!draft.publishPlatform)labels.append(el('span','待选择发布平台','muted'));
+  const targets=draft.publicationTargets||(!posts.some(post=>post.platform===draft.publishPlatform)&&draft.publishPlatform?[{platform:draft.publishPlatform,account:''}]:[]);
+  for(const target of targets){const tag=action([target.platform,target.account||'待选择账号','未发布'].join(' · '),()=>editDraftPublication(draft,null,target),'tag publication-tag');tag.dataset.platform=target.platform;labels.append(tag);}
+  for(const post of posts){const tag=action([post.platform,post.account||'未分配账号','已发布'].join(' · '),()=>editDraftPublication(draft,post.id),'tag publication-tag');tag.dataset.platform=post.platform;labels.append(tag);}
+  labels.append(action('＋ 添加发布标签',()=>editDraftPublication(draft),'add-publication-tag'));
   target.append(labels);
 }
-function wirePublishForm(form,draft){
+function wirePublishForm(form,draft,{newEntry=false,postId=null,pendingTarget=null}={}){
   const section=el('fieldset','','publish-form');section.append(el('legend','发布标签与同步'));
   const add=(name,label,type='text')=>{const wrap=el('label',label),input=el(type==='select'?'select':'input');input.name=name;if(type!=='select')input.type=type;wrap.append(input);section.append(wrap);return input;};
   const platform=add('publish-platform','发布平台','select');platform.add(new Option('请选择平台',''));
@@ -95,11 +96,13 @@ function wirePublishForm(form,draft){
   for(const post of linked)existing.add(new Option([post.platform,post.account||'未分配账号',post.date].join(' · '),post.id));
   existing.hidden=linked.length===0;existing.parentElement.hidden=linked.length===0;
   const load=post=>{platform.value=post?.platform||draft?.publishPlatform||'';state.value=post?'published':'pending';populateAccountSelect(account,platform.value,post?.account||'');date.value=post?.date||'';url.value=post?.url||'';toggle();};
-  function toggle(){const published=state.value==='published';for(const input of [account,date,url]){input.parentElement.hidden=!published;input.disabled=!published;}account.disabled=!published||!platform.value;platform.required=published;date.required=published;}
+  function toggle(){const published=state.value==='published';for(const input of [date,url]){input.parentElement.hidden=!published;input.disabled=!published;}account.parentElement.hidden=!platform.value;account.disabled=!platform.value;platform.required=published;date.required=published;}
   existing.onchange=()=>load(linked.find(post=>post.id===existing.value));
   state.onchange=toggle;
   platform.onchange=()=>{existing.value='';state.value='pending';populateAccountSelect(account,platform.value);date.value='';url.value='';toggle();};
-  load(linked.length===1?linked[0]:null);if(linked.length===1)existing.value=linked[0].id;
+  const initial=postId?linked.find(post=>post.id===postId):!newEntry&&linked.length===1?linked[0]:null;
+  load(initial);if(initial)existing.value=initial.id;
+  if(pendingTarget){platform.value=pendingTarget.platform;populateAccountSelect(account,platform.value,pendingTarget.account||'');toggle();}
   section.append(el('p','选择平台并标记已发布后保存，自动关联数据一览。其他平台请单独登记，未提供的统计不会填成 0。','muted'));
   form.insertBefore(section,form.querySelector('button'));
 }
@@ -109,10 +112,30 @@ function applyPublishForm(form,next,record){
   if(value('publish-state')!=='published'){
     const previous=form.elements.namedItem('publish-existing').value;
     if(previous)throw new Error('已有发布记录不能仅靠标签撤销。请在发布台账核对；新增其他平台请先选「新平台 / 账号」。');
+    if(record.publishPlatform){const target={platform:record.publishPlatform,account:value('publish-account')};record.publicationTargets=[...(record.publicationTargets||[]).filter(item=>!(item.platform===target.platform&&(item.account||'')===target.account)),target];}
     return next;
   }
   const selected=form.elements.namedItem('publish-existing').value;
+  record.publicationTargets=(record.publicationTargets||[]).filter(item=>!(item.platform===value('publish-platform')&&(item.account||'')===value('publish-account')));
   return CreatorWorkflow.publish(next,record,{postId:selected,platform:value('publish-platform'),account:value('publish-account'),date:value('publish-date'),url:value('publish-url')},crypto.randomUUID());
+}
+function editTopicState(topic){
+  if(dirty&&!confirm('有尚未保存的编辑，是否放弃并修改选题状态？'))return;dirty=false;
+  let dialog=by('topic-state-editor');if(!dialog){dialog=el('dialog');dialog.id='topic-state-editor';document.body.append(dialog);}
+  dialog.replaceChildren();dialog.append(el('h2','修改发布状态'),el('p',topic.title));
+  const form=el('form'),label=el('label','发布状态'),select=el('select');select.setAttribute('aria-label','选题发布状态');
+  for(const value of ['自动识别','未发布','已发布'])select.add(new Option(value,value));select.value=topic.publicationState||'自动识别';label.append(select);form.append(label,el('p','自动识别按关联帖子计算。手动修改只调整本选题的进度，不删除发布记录或统计。','muted'));
+  const save=el('button','保存状态','primary');form.append(save,action('取消',()=>dialog.close()));dialog.append(form);
+  form.onsubmit=async event=>{event.preventDefault();const current=lookup('topics',topic.id);if(!current){alert('选题已移除，请重新读取。');return;}const next={...current};if(select.value==='自动识别')delete next.publicationState;else next.publicationState=select.value;if(await persist({...data,topics:data.topics.map(row=>row.id===topic.id?next:row)})){dialog.close();render();}};
+  dialog.showModal();
+}
+function editDraftPublication(draft,postId=null,pendingTarget=null){
+  if(dirty&&!confirm('有尚未保存的编辑，是否放弃并编辑发布标签？'))return;dirty=false;
+  let dialog=by('publication-editor');if(!dialog){dialog=el('dialog');dialog.id='publication-editor';document.body.append(dialog);}
+  dialog.replaceChildren();dialog.append(el('h2',postId?'修改发布标签':'添加发布标签'),el('p',draft.title));
+  const form=el('form'),save=el('button','保存发布标签','primary');form.append(save,action('取消',()=>dialog.close()));wirePublishForm(form,draft,{newEntry:!postId,postId,pendingTarget});form.elements.namedItem('publish-platform').required=true;dialog.append(form);
+  form.onsubmit=async event=>{event.preventDefault();try{const current=lookup('drafts',draft.id);if(!current)throw new Error('稿件已移除，请重新读取。');const record={...current};let next={...data,drafts:data.drafts.map(row=>row.id===draft.id?record:row)};next=applyPublishForm(form,next,record);if(await persist(next)){dialog.close();render();}}catch(error){alert(error.message);}};
+  dialog.showModal();
 }
 function wireWorkflowForm(form,list,row,panel){
   if(list==='posts'){
@@ -156,7 +179,7 @@ function openDailyDesk(){
   dialog.replaceChildren();dialog.append(action('关闭',()=>{if(!dialog.dataset.dirty||confirm('放弃本次未保存的数据？'))dialog.close();},'close-editor'),el('h2','每日工作台'),action('管理平台与账号',()=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))return;dialog.close();openAccountManager();}));
   dialog.dataset.dirty='';dialog.oncancel=event=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))event.preventDefault();};
   const work=el('div','','daily-tasks');work.append(el('h3','继续推进内容'));
-  const pendingTopics=data.topics.filter(topic=>!CreatorWorkflow.topicProgress(data,topic).produced);
+  const pendingTopics=data.topics.filter(topic=>topic.publicationState==='未发布'||!CreatorWorkflow.topicProgress(data,topic).produced);
   const pendingDrafts=data.drafts.filter(draft=>!data.posts.some(post=>post.draft===draft.id&&post.status==='已发布'));
   for(const [list,rows,label] of [['topics',pendingTopics,'待制作'],['drafts',pendingDrafts,'待发布'],['customers',data.customers.filter(customer=>customer.next&&customer.next<=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())&&customer.status!=='已关闭'),'待跟进']]){
     work.append(el('p',label+' '+rows.length+' 条'));

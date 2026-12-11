@@ -105,7 +105,8 @@
   function topicProgress(data,topic){
     const drafts=data.drafts.filter(draft=>draft.topic===topic.id);
     const posts=data.posts.filter(post=>(post.id===topic.publishedPost||drafts.some(draft=>draft.id===post.draft))&&(!post.status||post.status==='已发布'));
-    return {published:posts.length>0,produced:drafts.length>0||posts.length>0,posts};
+    const published=topic.publicationState==='已发布'||(topic.publicationState!=='未发布'&&posts.length>0);
+    return {published,produced:drafts.length>0||published,posts};
   }
   root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs,topicProgress};
   if(typeof module!=='undefined')module.exports=root.CreatorWorkflow;

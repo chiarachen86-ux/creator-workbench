@@ -3,6 +3,14 @@ const assert=require('node:assert/strict');
 const flow=require('../docs/workflow-data.js');
 const {selectRows}=require('../docs/list-data.js');
 const empty=()=>({assets:[],topics:[],drafts:[],posts:[],metrics:[],customers:[]});
+test('manual topic progress overrides detection without deleting published posts or snapshots',()=>{
+ const data={...empty(),topics:[{id:'t'}],drafts:[{id:'d',topic:'t'}],posts:[{id:'p',draft:'d',status:'已发布'}],metrics:[{id:'m',posts:'p'}]};
+ const before=JSON.stringify(data);
+ assert.equal(flow.topicProgress(data,{id:'t',publicationState:'未发布'}).published,false);
+ assert.equal(flow.topicProgress(data,{id:'none',publicationState:'已发布'}).published,true);
+ assert.equal(flow.topicProgress(data,data.topics[0]).published,true);
+ assert.equal(JSON.stringify(data),before);
+});
 test('an existing published post can complete a second topic without reassigning or duplicating its draft',()=>{
  const data={...empty(),topics:[{id:'original'},{id:'second',publishedPost:'post'},{id:'pending'}],drafts:[{id:'draft',topic:'original'}],posts:[{id:'post',draft:'draft',status:'已发布'}]};
  const before=JSON.stringify(data);assert.equal(flow.topicProgress(data,data.topics[0]).published,true);assert.equal(flow.topicProgress(data,data.topics[1]).published,true);assert.equal(flow.topicProgress(data,data.topics[2]).produced,false);

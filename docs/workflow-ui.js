@@ -79,9 +79,21 @@ function renderDraftLabels(target,draft){
   const labels=el('div','','workflow-labels'),posts=data.posts.filter(post=>post.draft===draft.id&&post.status==='已发布');
   const targets=draft.publicationTargets||(!posts.some(post=>post.platform===draft.publishPlatform)&&draft.publishPlatform?[{platform:draft.publishPlatform,account:''}]:[]);
   for(const target of targets){const tag=action([target.platform,target.account||'待选择账号','未发布'].join(' · '),()=>editDraftPublication(draft,null,target),'tag publication-tag');tag.dataset.platform=target.platform;labels.append(tag);}
-  for(const post of posts){const tag=action([post.platform,post.account||'未分配账号','已发布'].join(' · '),()=>editDraftPublication(draft,post.id),'tag publication-tag');tag.dataset.platform=post.platform;labels.append(tag);}
+  for(const post of posts){const date=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date||'发布日期未填';const tag=action([post.platform,post.account||'未分配账号',date].join(' · '),()=>editDraftPublication(draft,post.id),'tag publication-tag');tag.dataset.platform=post.platform;labels.append(tag);}
   labels.append(action('＋ 添加发布标签',()=>editDraftPublication(draft),'add-publication-tag'));
   target.append(labels);
+}
+function renderTopicLabels(target,topic){
+  const progress=CreatorWorkflow.topicProgress(data,topic),seen=new Set();
+  if(progress.published&&progress.posts.length){
+    for(const post of progress.posts){
+      const key=JSON.stringify([post.platform||'',post.account||'']);if(seen.has(key))continue;seen.add(key);
+      const label=[post.platform||'平台未填写',post.account||'未分配账号','已发布'].join(' · ');
+      const tag=action(label,()=>editTopicState(topic),'tag topic-state-button topic-published');tag.dataset.platform=post.platform||'';target.append(tag);
+    }
+  }else{
+    target.append(action(progress.published?'已发布 · 平台与账号待关联':'未发布',()=>editTopicState(topic),'tag topic-state-button '+(progress.published?'topic-published':'topic-unpublished')));
+  }
 }
 function wirePublishForm(form,draft,{newEntry=false,postId=null,pendingTarget=null}={}){
   const section=el('fieldset','','publish-form');section.append(el('legend','发布标签与同步'));

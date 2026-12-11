@@ -98,7 +98,7 @@ function wirePublishForm(form,draft){
   state.onchange=toggle;
   platform.onchange=()=>{existing.value='';state.value='pending';populateAccountSelect(account,platform.value);date.value='';url.value='';toggle();};
   load(linked.length===1?linked[0]:null);if(linked.length===1)existing.value=linked[0].id;
-  section.append(el('p','选择平台并标记已发布后保存，自动关联发布台账与数据追踪。其他平台请单独登记，未提供的统计不会填成 0。','muted'));
+  section.append(el('p','选择平台并标记已发布后保存，自动关联发布与数据台账。其他平台请单独登记，未提供的统计不会填成 0。','muted'));
   form.insertBefore(section,form.querySelector('button'));
 }
 function applyPublishForm(form,next,record){
@@ -198,6 +198,6 @@ function openDailyDesk(){
       const next=CreatorWorkflow.weeklySave(data,values,date.value,()=>crypto.randomUUID());
       if(await persist(next)){dialog.dataset.dirty='';dialog.close();render();}
     }catch(error){alert(error.message);}
-  },'primary'),el('p','每7天提示补录一次。保存后更新数据追踪和图表，保留此前日期的历史统计。','muted'));
+  },'primary'),el('p','每7天提示补录一次。保存后更新发布与数据和图表，保留此前日期的历史统计。','muted'));
   dialog.showModal();
 }

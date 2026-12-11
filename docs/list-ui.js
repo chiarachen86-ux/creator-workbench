@@ -32,7 +32,7 @@ function renderViewsBars(records,state){
   section.append(el('p','横轴：平台与账号；纵轴：浏览 / 播放量。按发文日期筛选，默认全部；每篇取最近一次有效统计，历史累计记录不重复相加。','chart-help'));records.append(section);
 }
 function renderListTable(records){
-  const state=listStates[tab],view=tab;
+  const state=listStates.posts,view=tab;
   const reset=()=>{state.page=0;state.selected.clear();render();};
   const platformTabs=el('div','','platform-tabs');platformTabs.setAttribute('aria-label','平台视图');
   const platforms=[...new Set(['公众号','小红书','闲鱼','抖音','视频号',...data.posts.map(post=>(post.platform||'').trim()).filter(Boolean)])];
@@ -50,16 +50,16 @@ function renderListTable(records){
   for(const [value,label] of [['published','发布时间'],['views','浏览 / 播放'],['likes','点赞'],['savesShares','收藏＋分享']])sorting.add(new Option(label,value));
   sorting.value=state.sort;sorting.onchange=()=>{state.sort=sorting.value;reset();};tools.append(sorting);
   tools.append(action(state.direction==='desc'?'降序 ↓':'升序 ↑',()=>{state.direction=state.direction==='desc'?'asc':'desc';reset();}));
-  if(view==='metrics'){
+  {
     const mode=el('select');mode.setAttribute('aria-label','统计记录范围');mode.add(new Option('每篇最新数据','latest'));mode.add(new Option('全部历史记录','history'));mode.value=state.history?'history':'latest';mode.onchange=()=>{state.history=mode.value==='history';reset();};tools.append(mode);
   }
-  tools.append(action(view==='metrics'?'＋ 新增数据':'＋ 新建内容',()=>showRecord(view),'primary new-record'));
+  tools.append(action('＋ 登记发布',()=>showRecord('posts'),'primary new-record'),action('＋ 录入数据',()=>showRecord('metrics')));
   records.append(tools);
-  if(view==='metrics'&&!state.platform)renderViewsBars(records,state);
-  const rows=CreatorList.selectRows(data,{...state,history:view==='metrics'&&state.history});
+  if(!state.platform)renderViewsBars(records,state);
+  const rows=CreatorList.selectRows(data,{...state,history:state.history});
   const pages=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.min(state.page,pages-1);
   const pageRows=rows.slice(state.page*state.size,(state.page+1)*state.size);
-  records.append(el('p','共 '+new Set(rows.map(row=>row.post.id)).size+' 篇内容 · '+rows.length+' 行'+(state.history&&view==='metrics'?' · 按统计日期展开':' · 每篇显示最新一次统计'),'list-count'));
+  records.append(el('p','共 '+new Set(rows.map(row=>row.post.id)).size+' 篇内容 · '+rows.length+' 行'+(state.history?' · 按统计日期展开':' · 每篇显示最新一次统计'),'list-count'));
   const batch=el('div','','batch-tools');
   batch.append(el('span','已选 '+state.selected.size+' 篇'));
   const batchAccount=el('select');batchAccount.setAttribute('aria-label','批量设置账号');batchAccount.add(new Option('请选择平台与账号',''));for(const pair of CreatorWorkflow.accountPairs(data,state.platform))batchAccount.add(new Option(pair.platform+' · '+pair.account,JSON.stringify(pair)));batch.append(batchAccount);
@@ -75,11 +75,11 @@ function renderListTable(records){
     try{const next=CreatorWorkflow.removePosts(data,posts.map(post=>post.id),crypto.randomUUID());if(await persist(next)){state.selected.clear();render();}}catch(error){alert(error.message);}
   }));records.append(batch);
   const scroll=el('div','','table-scroll');scroll.tabIndex=0;scroll.setAttribute('aria-label','内容数据列表，可横向滚动');
-  const table=el('table','','data-table');const caption=el('caption',view==='metrics'?'多平台账号内容数据':'多平台账号发布台账');caption.className='sr-only';table.append(caption);
+  const table=el('table','','data-table');const caption=el('caption','发布与数据台账');caption.className='sr-only';table.append(caption);
   const head=el('thead'),header=el('tr');head.append(header);table.append(head);
   const fixed=[['title','笔记标题'],['account','账号'],['platform','平台'],['date','发布时间']];
   const available=[['views','浏览 / 播放'],['likes','点赞'],['comments','评论'],['savesShares','收藏＋分享']].filter(([key])=>rows.some(row=>row.metric?.[key]!=null&&row.metric[key]!==''));
-  const fields=[...fixed,...available];if(view==='metrics'&&state.history)fields.push(['recorded','统计日期']);
+  const fields=[...fixed,...available];if(state.history)fields.push(['recorded','统计日期']);
   const allHead=el('th');allHead.scope='col';const all=el('input');all.type='checkbox';all.setAttribute('aria-label','选择本页内容');all.checked=pageRows.length>0&&pageRows.every(row=>state.selected.has(row.post.id));all.onchange=()=>{for(const row of pageRows){if(all.checked)state.selected.add(row.post.id);else state.selected.delete(row.post.id);}render();};allHead.append(all);header.append(allHead);
   for(const [field,label] of fields){const th=el('th',label);th.scope='col';if(field==='title')th.className='title-cell';header.append(th);}
   const body=el('tbody');table.append(body);
@@ -89,13 +89,14 @@ function renderListTable(records){
     for(const [field] of fields){
       const cell=el('td');
       if(field==='title'){
-        cell.className='title-cell';const title=action(post.title,()=>view==='metrics'?showRecord('metrics',metric?.id||null,post.id):showRecord('posts',post.id),'title-button');title.title='点击编辑'+(view==='metrics'?'数据':'内容')+'：'+post.title;cell.append(title);
+        cell.className='title-cell';const title=action(post.title,()=>showRecord('posts',post.id),'title-button');title.title='点击编辑发布记录：'+post.title;cell.append(title);
       }else if(['status','account','category','platform'].includes(field))cell.append(el('span',post[field]||(field==='account'?'未分配账号':'—'),'tag tag-'+field));
       else if(field==='date')cell.textContent=post.publishedAt?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(post.publishedAt)):post.date||'—';
       else if(field==='recorded')cell.textContent=metric?.date||'未记录';
       else{
-        cell.className='number-cell';const value=metric?.[field];cell.textContent=value==null||value===''?'—':Number.isFinite(Number(value))?number.format(Number(value)):value;
-        if(field==='views'&&metric?.notes?.includes('非精确计数')){cell.textContent='≈'+cell.textContent;cell.title='后台简写值的近似换算，详见备注';}
+        cell.className='number-cell';const value=metric?.[field];let text=value==null||value===''?'—':Number.isFinite(Number(value))?number.format(Number(value)):value;
+        if(field==='views'&&metric?.notes?.includes('非精确计数')){text='≈'+text;cell.title='后台简写值的近似换算，详见备注';}
+        const editMetric=action(text,()=>showRecord('metrics',metric?.id||null,post.id),'metric-edit-button');editMetric.setAttribute('aria-label','编辑统计：'+post.title+' · '+fields.find(([key])=>key===field)[1]+' '+text);cell.append(editMetric);
       }
       tr.append(cell);
     }

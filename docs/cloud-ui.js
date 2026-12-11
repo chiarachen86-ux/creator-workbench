@@ -47,7 +47,7 @@ async function loadCloud({manual=false,initial=false}={}){
   try{
     const row=await cloud.load();
     if(row&&!validBackup(row.payload))throw new Error('云端记录格式不正确，未替换当前数据。');
-    data=row?{...empty(),...row.payload}:empty();cloudVersion=row?.version||0;cloudReady=true;dirty=false;edit=null;render();
+    data=row?{...empty(),...row.payload}:empty();cloudVersion=row?.version||0;cloudReady=true;dirty=false;edit=null;workflowSeed=null;render();
     status(row?'已读取云端 · 版本 '+cloudVersion:'云端工作台为空，可导入旧版备份开始迁移。');
     if(unsavedPayload)status('已读取云端。此设备仍有未同步副本，可下载备份后逐项核对。');
   }catch(error){showError(error);}
@@ -88,7 +88,7 @@ document.getElementById('logout').onclick=async()=>{
   if(dirty||unsavedPayload){if(!confirm('当前有未同步修改。退出后本机副本会保留，可重新登录下载。继续退出？'))return;}
   setBusy(true);
   try{await cloud.signOut();}catch{}
-  cloudUser=null;cloudReady=false;cloudVersion=0;data=empty();unsavedPayload=null;dirty=false;edit=null;render();
+  cloudUser=null;cloudReady=false;cloudVersion=0;data=empty();unsavedPayload=null;dirty=false;edit=null;workflowSeed=null;render();
   document.getElementById('account-tools').hidden=true;document.getElementById('pending-backup').hidden=true;document.getElementById('login-form').hidden=false;
   status('已退出登录');setBusy(false);
 };

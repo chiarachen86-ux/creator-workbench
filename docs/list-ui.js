@@ -1,11 +1,7 @@
 'use strict';
 const listStates=Object.fromEntries(['metrics','posts'].map(name=>[name,{platform:'',account:'',search:'',history:false,sort:'published',direction:'desc',page:0,size:25,selected:new Set()}]));
 function showRecord(list,id=null,postId=null){
-  if(dirty&&!confirm('有尚未保存的编辑，切换会关闭编辑内容。继续？'))return;
-  dirty=false;
-  tab=list;edit=id;render();
-  const panel=by('record-editor');if(panel){panel.showModal();}
-  if(postId)by('main').querySelector('[name=posts]').value=postId;
+  openWorkflow(list,id,postId&&!id?CreatorWorkflow.seed(data,'posts',lookup('posts',postId),list):null);
 }
 function renderViewsBars(records,state){
   const section=el('section','','platform-comparison');section.setAttribute('aria-label','平台与账号浏览量条形图');
@@ -70,7 +66,13 @@ function renderListTable(records){
   const assign=action('设置账号',async()=>{
     const name=batchAccount.value.trim();if(!name||!state.selected.size){alert('请先选择内容并填写账号。');return;}
     if(await persist({...data,posts:data.posts.map(post=>state.selected.has(post.id)?{...post,account:name}:post)})){state.selected.clear();render();}
-  });batch.append(assign);records.append(batch);
+  });batch.append(assign);
+  batch.append(action('删除所选帖子与统计',async()=>{
+    const posts=data.posts.filter(post=>state.selected.has(post.id));
+    if(!posts.length){alert('请先勾选帖子。');return;}
+    if(!confirm('将移除以下 '+posts.length+' 篇帖子及全部对应统计：\n'+posts.map(post=>post.title).join('\n')+'\n可在每日工作台恢复。继续？'))return;
+    try{const next=CreatorWorkflow.removePosts(data,posts.map(post=>post.id),crypto.randomUUID());if(await persist(next)){state.selected.clear();render();}}catch(error){alert(error.message);}
+  }));records.append(batch);
   const scroll=el('div','','table-scroll');scroll.tabIndex=0;scroll.setAttribute('aria-label','内容数据列表，可横向滚动');
   const table=el('table','','data-table');const caption=el('caption',view==='metrics'?'多平台账号内容数据':'多平台账号发布台账');caption.className='sr-only';table.append(caption);
   const head=el('thead'),header=el('tr');head.append(header);table.append(head);

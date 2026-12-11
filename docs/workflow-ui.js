@@ -1,0 +1,172 @@
+'use strict';
+let workflowSeed=null;
+function openWorkflow(list,id=null,seed=null){
+  if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;
+  dirty=false;workflowSeed=seed;tab=list;edit=id;week='';render();
+  const panel=by('record-editor');if(panel)panel.showModal();
+  else by('main').querySelector('form')?.scrollIntoView({block:'start'});
+  if(seed)dirty=true;
+}
+function continueWorkflow(from,row,to){
+  const seed=CreatorWorkflow.seed(data,from,row,to);
+  if(to==='metrics'){
+    const existing=data.metrics.find(item=>item.posts===row.id&&item.date===seed.date);
+    if(existing){openWorkflow('metrics',existing.id);return;}
+  }
+  openWorkflow(to,null,seed);
+}
+function renderWorkflow(target,list,row){
+  if(!row)return;
+  const related=CreatorWorkflow.related(data,list,row),box=el('div','','workflow-context');
+  box.setAttribute('aria-label','关联流程');
+  const counts=el('div','','workflow-progress');
+  for(const key of Object.keys(lists))counts.append(el('span',lists[key].title+' '+related[key].length,related[key].length?'workflow-done':''));
+  box.append(counts);
+  const actions=el('div','','actions');
+  const transitions={assets:[['topics','用此素材建选题']],topics:[['drafts','制作内容']],drafts:[['posts','登记发布']],posts:[['metrics','记录数据'],['customers','登记客户']]};
+  if(row.id)for(const [next,label] of transitions[list]||[])actions.append(action(label,()=>continueWorkflow(list,row,next),'primary'));
+  if(list==='metrics'||list==='customers'){
+    const post=lookup('posts',row.posts);
+    if(post)actions.append(action('查看发布内容',()=>openWorkflow('posts',post.id)));
+  }
+  box.append(actions);
+  const details=el('details');details.append(el('summary','查看关联记录与素材'));
+  for(const key of Object.keys(lists)){
+    if(!related[key].length)continue;
+    const group=el('div','','workflow-group');group.append(el('strong',lists[key].title));
+    for(const item of related[key]){
+      const line=el('div','','workflow-record');
+      line.append(action(item.title+(key==='posts'?' · '+[item.platform,item.account].filter(Boolean).join(' / '):key==='metrics'?' · '+item.date:''),()=>openWorkflow(key,item.id)));
+      if(key==='assets'&&/^https?:\/\//i.test(item.url||'')){const link=el('a','打开素材');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';line.append(link);}
+      group.append(line);
+    }
+    details.append(group);
+  }
+  if(list==='topics'&&related.posts.length)details.append(el('p','已有 '+related.posts.length+' 条发布记录。流程进度以关联记录为准；备注保留原文。','muted'));
+  box.append(details);target.append(box);
+}
+function renderDraftLabels(target,draft){
+  const labels=el('div','','workflow-labels'),posts=data.posts.filter(post=>post.draft===draft.id&&post.status==='已发布');
+  if(draft.publishPlatform&&!posts.some(post=>post.platform===draft.publishPlatform))labels.append(el('span',draft.publishPlatform+' · 待发布','tag'));
+  for(const post of posts)labels.append(el('span',[post.platform,post.account||'未分配账号','已发布'].join(' · '),'tag'));
+  if(!posts.length&&!draft.publishPlatform)labels.append(el('span','待选择发布平台','muted'));
+  target.append(labels);
+}
+function wirePublishForm(form,draft){
+  const section=el('fieldset','','publish-form');section.append(el('legend','发布标签与同步'));
+  const add=(name,label,type='text')=>{const wrap=el('label',label),input=el(type==='select'?'select':'input');input.name=name;if(type!=='select')input.type=type;wrap.append(input);section.append(wrap);return input;};
+  const platform=add('publish-platform','发布平台','select');platform.add(new Option('请选择平台',''));
+  const known=new Set(['小红书','公众号','抖音','视频号','YouTube',...data.posts.map(post=>post.platform).filter(Boolean),draft?.publishPlatform].filter(Boolean));
+  for(const value of known)platform.add(new Option(value,value));
+  const state=add('publish-state','发布标签','select');state.add(new Option('待发布','pending'));state.add(new Option('已发布','published'));
+  const account=add('publish-account','发布账号'),date=add('publish-date','实际发布日期','date'),url=add('publish-url','已发布帖子链接','url');
+  const linked=data.posts.filter(post=>draft?.id&&post.draft===draft.id&&post.status==='已发布');
+  const existing=add('publish-existing','继续编辑已登记的平台 / 账号','select');existing.add(new Option('新平台 / 账号',''));
+  for(const post of linked)existing.add(new Option([post.platform,post.account||'未分配账号',post.date].join(' · '),post.id));
+  existing.hidden=linked.length===0;existing.parentElement.hidden=linked.length===0;
+  const load=post=>{platform.value=post?.platform||draft?.publishPlatform||'';state.value=post?'published':'pending';account.value=post?.account||'';date.value=post?.date||'';url.value=post?.url||'';toggle();};
+  function toggle(){const published=state.value==='published';for(const input of [account,date,url]){input.parentElement.hidden=!published;input.disabled=!published;}platform.required=published;date.required=published;}
+  existing.onchange=()=>load(linked.find(post=>post.id===existing.value));
+  state.onchange=toggle;
+  platform.onchange=()=>{existing.value='';state.value='pending';account.value='';date.value='';url.value='';toggle();};
+  load(linked.length===1?linked[0]:null);if(linked.length===1)existing.value=linked[0].id;
+  section.append(el('p','选择平台并标记已发布后保存，自动关联发布台账与数据追踪。其他平台请单独登记，未提供的统计不会填成 0。','muted'));
+  form.insertBefore(section,form.querySelector('button'));
+}
+function applyPublishForm(form,next,record){
+  const value=name=>form.elements.namedItem(name).value.trim();
+  record.publishPlatform=value('publish-platform');
+  if(value('publish-state')!=='published'){
+    const previous=form.elements.namedItem('publish-existing').value;
+    if(previous)throw new Error('已有发布记录不能仅靠标签撤销。请在发布台账核对；新增其他平台请先选「新平台 / 账号」。');
+    return next;
+  }
+  const selected=form.elements.namedItem('publish-existing').value;
+  return CreatorWorkflow.publish(next,record,{postId:selected,platform:value('publish-platform'),account:value('publish-account'),date:value('publish-date'),url:value('publish-url')},crypto.randomUUID());
+}
+function wireWorkflowForm(form,list,row,panel){
+  const relation=list==='drafts'?['topic','topics']:list==='posts'?['draft','drafts']:['metrics','customers'].includes(list)?['posts','posts']:null;
+  const refresh=()=>{
+    panel.replaceChildren();
+    const current={...row};
+    for(const [name,,type] of lists[list].fields){const control=form.elements.namedItem(name);current[name]=type==='assets'?[...control.selectedOptions].map(option=>option.value):control.value;}
+    renderWorkflow(panel,list,current);
+  };
+  if(relation){
+    const [field,source]=relation,control=form.elements.namedItem(field);
+    control.addEventListener('change',()=>{
+      const parent=lookup(source,control.value);
+      if(parent&&['drafts','posts'].includes(list)){
+        const seed=CreatorWorkflow.seed(data,source,parent,list);
+        for(const [name,value] of Object.entries(seed)){
+          const input=form.elements.namedItem(name);if(input&&!input.value&&value)input.value=value;
+        }
+      }
+      refresh();
+    });
+  }
+  if(row||relation)refresh();
+}
+function dailyDue(){
+  const last=data.workflowMeta?.weeklyEntryDate;
+  return !last||Date.now()-new Date(last+'T00:00:00+08:00').getTime()>=7*86400000;
+}
+function renderDailyEntry(root){
+  const bar=el('div','','daily-entry');bar.append(action('每日工作台',()=>openDailyDesk(),'primary'));
+  if(dailyDue())bar.append(el('span','待补录：上周发布帖子的最新数据','muted'));
+  root.append(bar);
+}
+function openDailyDesk(){
+  if(dirty&&!confirm('有尚未保存的编辑，是否放弃并打开每日工作台？'))return;
+  dirty=false;edit=null;workflowSeed=null;
+  let dialog=by('daily-desk');if(!dialog){dialog=el('dialog','','daily-desk');dialog.id='daily-desk';document.body.append(dialog);}
+  dialog.replaceChildren();dialog.append(action('关闭',()=>{if(!dialog.dataset.dirty||confirm('放弃本次未保存的数据？'))dialog.close();},'close-editor'),el('h2','每日工作台'));
+  dialog.dataset.dirty='';dialog.oncancel=event=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))event.preventDefault();};
+  const work=el('div','','daily-tasks');work.append(el('h3','继续推进内容'));
+  const pendingTopics=data.topics.filter(topic=>!data.drafts.some(draft=>draft.topic===topic.id));
+  const pendingDrafts=data.drafts.filter(draft=>!data.posts.some(post=>post.draft===draft.id&&post.status==='已发布'));
+  for(const [list,rows,label] of [['topics',pendingTopics,'待制作'],['drafts',pendingDrafts,'待发布'],['customers',data.customers.filter(customer=>customer.next&&customer.next<=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())&&customer.status!=='已关闭'),'待跟进']]){
+    work.append(el('p',label+' '+rows.length+' 条'));
+    for(const row of rows.slice(0,5))work.append(action(row.title,()=>{if(dialog.dataset.dirty&&!confirm('放弃本次未保存的数据？'))return;dialog.close();openWorkflow(list,row.id);}));
+  }
+  dialog.append(work);
+  if(data.workflowTrash?.length){
+    const trash=el('details');trash.append(el('summary','已删除记录（可恢复）'));
+    for(const batch of data.workflowTrash){
+      const line=el('div');line.append(el('p',batch.posts.length+' 篇帖子 · '+batch.metrics.length+' 条统计 · '+batch.posts.map(post=>post.title).join('、')));
+      line.append(action('恢复这批记录',async()=>{if(dialog.dataset.dirty&&!confirm('恢复后将关闭本次未保存输入，继续？'))return;try{if(await persist(CreatorWorkflow.restorePosts(data,batch.id))){dialog.dataset.dirty='';dialog.close();render();}}catch(error){alert(error.message);}}));trash.append(line);
+    }
+    dialog.append(trash);
+  }
+  dialog.append(el('h3','每周数据录入'));
+  const controls=el('div','','list-tools'),range=el('select');range.setAttribute('aria-label','补录帖子范围');range.add(new Option('上周（周一至周日）','lastWeek'));range.add(new Option('最近7天','recent'));controls.append(range);
+  const date=el('input');date.type='date';date.setAttribute('aria-label','统计记录日期');date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());controls.append(date);dialog.append(controls);
+  const area=el('div');dialog.append(area);let entries=[];
+  const draw=()=>{
+    area.replaceChildren();entries=[];const bounds=CreatorWorkflow.weekRange(undefined,range.value==='recent');
+    area.append(el('p','发文范围：'+bounds.from+' 至 '+bounds.to+'。请填写当前累计数据；空白表示未提供，0需明确填写。','muted'));
+    const posts=data.posts.filter(post=>{const day=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date;return (!post.status||post.status==='已发布')&&day>=bounds.from&&day<=bounds.to;});
+    if(!posts.length){area.append(el('p','该范围内暂无已发布帖子。'));return;}
+    const scroll=el('div','','table-scroll'),table=el('table','','data-table'),head=el('tr');
+    for(const text of ['帖子 / 平台 / 账号','播放 / 浏览','点赞','评论','收藏','分享'])head.append(el('th',text));const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');table.append(body);
+    const fields=['views','likes','comments','saves','shares'];
+    for(const post of posts){
+      const tr=el('tr'),label=el('td');label.append(el('strong',post.title),el('div',[post.platform,post.account||'未分配账号'].join(' · ')));tr.append(label);const entry={posts:post.id,inputs:{}};
+      const current=data.metrics.find(metric=>metric.posts===post.id&&metric.date===date.value);
+      for(const field of fields){const cell=el('td'),input=el('input');input.type='number';input.min='0';input.step='1';input.setAttribute('aria-label',post.title+' '+field);input.value=current?.[field]??'';input.oninput=()=>dialog.dataset.dirty='1';entry.inputs[field]=input;cell.append(input);tr.append(cell);}
+      entries.push(entry);body.append(tr);
+    }
+    scroll.append(table);area.append(scroll);
+  };
+  const redraw=()=>{if(dialog.dataset.dirty&&!confirm('切换将清空本次未保存输入，继续？'))return false;dialog.dataset.dirty='';draw();return true;};
+  let previousRange=range.value,previousDate=date.value;
+  range.onchange=()=>{if(redraw())previousRange=range.value;else range.value=previousRange;};date.onchange=()=>{if(redraw())previousDate=date.value;else date.value=previousDate;};draw();
+  dialog.append(action('保存本次数据',async()=>{
+    try{
+      const values=entries.map(entry=>({posts:entry.posts,...Object.fromEntries(Object.entries(entry.inputs).map(([key,input])=>[key,input.value]))}));
+      const next=CreatorWorkflow.weeklySave(data,values,date.value,()=>crypto.randomUUID());
+      if(await persist(next)){dialog.dataset.dirty='';dialog.close();render();}
+    }catch(error){alert(error.message);}
+  },'primary'),el('p','每7天提示补录一次。保存后更新数据追踪和图表，保留此前日期的历史统计。','muted'));
+  dialog.showModal();
+}

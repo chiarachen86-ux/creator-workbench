@@ -22,6 +22,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 @media(max-width:700px){#cloud-panel{margin:16px 12px 0}.list-records{padding:12px}header{padding:24px 16px}}
 
 .platform-comparison{background:#f5faf7;border:1px solid #d5e3dd;border-radius:10px;margin:18px 0;padding:18px 20px}.chart-heading{display:flex;justify-content:space-between;gap:12px;align-items:center}.chart-heading h3{margin:0;font-size:17px}.chart-heading select{font-size:13px;padding:5px 8px}.chart-total{font-size:23px;font-weight:600;margin:12px 0}.platform-chart-row{margin:14px 0}.platform-chart-label{display:flex;justify-content:space-between;font-size:14px;gap:12px}.platform-chart-track{height:12px;background:#e1ece7;border-radius:8px;overflow:hidden;margin:5px 0}.platform-chart-track.unavailable{background:transparent;border:1px dashed #b8cbbf}.platform-chart-bar{height:100%;background:#22775e;border-radius:8px}.platform-chart-row small,.chart-help{font-size:12px;color:#46675e}.chart-help{margin:12px 0 0}
+.workflow-context{border:1px solid #d5e3dd;background:#f5faf7;border-radius:10px;padding:12px;margin:12px 0}.workflow-progress,.workflow-labels{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}.workflow-progress span{font-size:12px;color:#688178;padding:3px 7px;border-radius:6px;background:#e9eeeb}.workflow-progress .workflow-done{background:#dbeee1;color:#185845}.workflow-context button{font-size:13px;padding:6px 9px}.workflow-context details{margin-top:12px;font-size:13px}.workflow-record{display:flex;align-items:center;gap:10px;margin:5px 0}.workflow-record button{white-space:normal;text-align:left}.workflow-group{margin:10px 0}.workflow-labels .tag{background:#dbeee1;color:#185845}.publish-form{grid-column:1/-1;min-width:0;border:1px solid #bdcfc5;border-radius:10px;padding:14px;margin-top:12px}.publish-form p{font-size:13px}.daily-entry{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.daily-entry span{font-size:13px}.daily-desk{max-width:min(1200px,96vw);width:96vw;max-height:90vh;overflow:auto}.daily-desk .table-scroll input{width:105px}.daily-desk .data-table td:first-child{min-width:240px;max-width:360px;white-space:normal;padding:12px}.daily-tasks{margin:16px 0;padding:14px;background:#f5faf7;border-radius:10px}.daily-tasks button{font-size:13px;margin:4px}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -33,7 +34,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261210-no-exposure-1"></script><script src="cloud-store.js?v=20261210-no-exposure-1"></script><script src="list-data.js?v=20261210-no-exposure-1"></script><script src="list-ui.js?v=20261210-no-exposure-1"></script><script src="notion-import.js?v=20261210-no-exposure-1"></script>
+<script src="config.js?v=20261211-workflow-1"></script><script src="cloud-store.js?v=20261211-workflow-1"></script><script src="list-data.js?v=20261211-workflow-1"></script><script src="list-ui.js?v=20261211-workflow-1"></script><script src="notion-import.js?v=20261211-workflow-1"></script>
+<script src="workflow-data.js?v=20261211-workflow-1"></script><script src="workflow-ui.js?v=20261211-workflow-1"></script>
 <script>
 'use strict';
 const lists={
@@ -65,14 +67,14 @@ function validBackup(value){
  return value&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
 }
 function render(){
- by('tabs').replaceChildren(...Object.entries(lists).map(([k,v])=>action(v.title,()=>{tab=k;edit=null;render()},tab===k?'active':'')));
- const root=by('main');root.replaceChildren();
+ by('tabs').replaceChildren(...Object.entries(lists).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;tab=k;edit=null;render()},tab===k?'active':'')));
+ const root=by('main');root.replaceChildren();renderDailyEntry(root);
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
  const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);
- if(isList){input.id='record-editor';input.className='editor-dialog';input.oncancel=event=>{if(dirty&&!confirm('关闭并放弃未保存的编辑？'))event.preventDefault();};input.onclose=()=>{dirty=false;edit=null;};input.append(action('关闭',()=>{if(!dirty||confirm('关闭并放弃未保存的编辑？'))input.close();},'close-editor'));}
- const spec=lists[tab],storedRow=lookup(tab,edit),row=tab==='metrics'?CreatorList.unifiedMetric(storedRow):storedRow;
- input.append(el('h2',row?'编辑记录':'新增'+(spec.single||{assets:'素材',topics:'选题',drafts:'稿件',posts:'发布记录'}[tab])));
+ if(isList){input.id='record-editor';input.className='editor-dialog';input.oncancel=event=>{if(dirty&&!confirm('关闭并放弃未保存的编辑？'))event.preventDefault();};input.onclose=()=>{dirty=false;edit=null;workflowSeed=null;};input.append(action('关闭',()=>{if(!dirty||confirm('关闭并放弃未保存的编辑？'))input.close();},'close-editor'));}
+ const spec=lists[tab],storedRow=lookup(tab,edit),row=tab==='metrics'?CreatorList.unifiedMetric(storedRow||workflowSeed):storedRow||workflowSeed;
+ input.append(el('h2',row?.id?'编辑记录':'新增'+(spec.single||{assets:'素材',topics:'选题',drafts:'稿件',posts:'发布记录'}[tab])));
  const form=el('form');if(isList)form.className='editor-form';input.append(form);
  for(const [name,label,type,required] of spec.fields){
    const wrap=el('label',label),control=el(Array.isArray(type)||lists[type]?'select':type==='area'?'textarea':'input');control.name=name;control.required=!!required;
@@ -89,10 +91,12 @@ function render(){
  }
  const submit=el('button','保存','primary');form.append(submit);
  const list=tab;
- if(row)form.append(action('取消编辑',()=>{edit=null;dirty=false;render()}));
+ if(row)form.append(action('取消编辑',()=>{edit=null;workflowSeed=null;dirty=false;render()}));
+ const workflowPanel=el('div','','workflow-form-context');input.append(workflowPanel);wireWorkflowForm(form,list,row,workflowPanel);
+ if(list==='drafts')wirePublishForm(form,row);
  form.onsubmit=async e=>{
    e.preventDefault();const values=new FormData(form);
-   const record={...row,id:row?.id||globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36)};
+   const record={...row,id:storedRow?.id||globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36)};
    for(const [name,,type,required] of spec.fields){
      record[name]=type==='assets'?values.getAll(name):values.get(name).trim();
      if(required&&!record[name]){alert('请填写必填项。');return}
@@ -105,7 +109,9 @@ function render(){
      }
      record.title=lookup('posts',record.posts).title+' · '+record.date;
    }
-   if(await persist({...data,[list]:row?data[list].map(item=>item.id===row.id?record:item):[record,...data[list]]})){edit=null;render()}
+   let next={...data,[list]:storedRow?data[list].map(item=>item.id===storedRow.id?record:item):[record,...data[list]]};
+   if(list==='drafts'){try{next=applyPublishForm(form,next,record);}catch(error){alert(error.message);return;}}
+   if(await persist(next)){edit=null;workflowSeed=null;render()}
  };
  records.append(el('h2',isList?(tab==='metrics'?'内容数据':'发文计划'):spec.title));
  if(isList)renderListTable(records);
@@ -137,8 +143,10 @@ function render(){
      else line.append(document.createTextNode(labelValue(type,item[name])));
      card.append(line);
    }
+   renderWorkflow(card,tab,item);
+   if(tab==='drafts')renderDraftLabels(card,item);
    const controls=el('div','','actions');card.append(controls);
-   controls.append(action('编辑',()=>{edit=item.id;render();input.scrollIntoView({block:'start'})}));
+   controls.append(action('编辑',()=>openWorkflow(tab,item.id)));
    if(tab==='posts'){
      controls.append(action('记录数据',()=>{tab='metrics';edit=null;render();by('main').querySelector('[name=posts]').value=item.id}));
      controls.append(action('登记客户',()=>{tab='customers';edit=null;render();by('main').querySelector('[name=posts]').value=item.id}));
@@ -175,7 +183,7 @@ function render(){
 }
 render();
 </script>
-<script src="cloud-ui.js?v=20261210-no-exposure-1"></script>
+<script src="cloud-ui.js?v=20261211-workflow-1"></script>
 </html>
 
 

@@ -46,8 +46,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261211-weekly-dashboard-1"></script><script src="cloud-store.js?v=20261211-weekly-dashboard-1"></script><script src="list-data.js?v=20261211-weekly-dashboard-1"></script><script src="list-ui.js?v=20261211-weekly-dashboard-1"></script><script src="notion-import.js?v=20261211-weekly-dashboard-1"></script>
-<script src="workflow-data.js?v=20261211-weekly-dashboard-1"></script><script src="workflow-ui.js?v=20261211-weekly-dashboard-1"></script>
+<script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261212-qa-entry-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
+<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261212-qa-entry-1"></script>
 <script>
 'use strict';
 const lists={
@@ -80,9 +80,25 @@ by('brief').addEventListener('close',()=>by('copy').textContent='复制任务');
 function validBackup(value){
  return value&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
 }
+function qaDocumentUrl(value){
+ try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='docs.google.com'&&/^\/document\/d\/[\w-]+(?:\/|$)/.test(url.pathname)?url.origin+url.pathname.split('/').slice(0,4).join('/'):'';}catch{return '';}
+}
+function renderQaPage(root){
+ const section=el('section');root.append(section);section.append(el('h2','Q&A'),el('p','把小红书对话整理成问题与参考回答，持续更新 Google 在线文档。'));
+ const saved=data.qaSettings||{},form=el('form'),urlLabel=el('label','Google 文档链接'),url=el('input');url.type='url';url.required=true;url.value=saved.documentUrl||'';urlLabel.append(url);form.append(urlLabel);
+ form.append(action('打开文档',()=>{const target=qaDocumentUrl(url.value);if(!target){url.setCustomValidity('请填写有效的 Google 文档链接');url.reportValidity();return;}url.setCustomValidity('');window.open(target,'_blank','noopener,noreferrer');}));
+ const save=el('button','保存文档入口','primary');save.type='submit';form.append(save);url.oninput=()=>url.setCustomValidity('');form.onsubmit=async event=>{event.preventDefault();const target=qaDocumentUrl(url.value);if(!target){url.setCustomValidity('请填写有效的 Google 文档链接');url.reportValidity();return;}if(await persist({...data,qaSettings:{...saved,documentUrl:target}}))render();};section.append(form);
+ const request=el('div','', 'workflow-context');request.append(el('h3','每日更新'));
+ const accountLabel=el('label','小红书账号'),account=el('select');account.add(new Option('请选择账号',''));for(const value of CreatorWorkflow.accountOptions(data,'小红书'))account.add(new Option(value,value));accountLabel.append(account);request.append(accountLabel);
+ const today=new Date(),dateValue=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10),start=el('input'),end=el('input');start.type=end.type='date';start.value=end.value=dateValue;
+ for(const [label,control] of [['开始日期',start],['结束日期',end]]){const wrap=el('label',label);wrap.append(control);request.append(wrap);}
+ const output=el('textarea');output.readOnly=true;output.rows=12;output.setAttribute('aria-label','Q&A 更新任务');const message=el('p','选择账号和日期，准备任务后复制到 Codex 聊天执行。需要小红书保持登录；这里不会自动读取对话或发送回复。','muted');
+ request.append(action('准备更新任务',()=>{const target=qaDocumentUrl(url.value);if(!target||!account.value||!start.value||!end.value||start.value>end.value){message.textContent='请填写有效文档链接、选择账号和完整日期范围（开始日期不能晚于结束日期）。';return;}output.value=['请更新我的小红书客户问答 Q&A 在线文档。','文档：'+target,'小红书账号：'+account.value,'对话范围：'+start.value+' 至 '+end.value+'（Asia/Shanghai，含首尾日期）','请从已登录后台读取这个账号可访问的对话；先核对账号。无法访问的范围请说明，不要当作没有对话。','先读取现有文档，按问题去重合并，保留人工修改和已有内容。整理常见问题、客户顾虑和参考回答，并标记账号、来源日期范围和更新日期。','原对话未明确回答的内容列为待确认，不推测价格、车况或交易承诺。隐去客户昵称、联系方式及其他个人信息，不复制完整聊天记录。','写入指定 Google 文档并核验结果，追加本次更新记录；不自动回复客户。'].join('\n');message.textContent='任务已准备好。复制到 Codex 聊天后执行。';},'primary'),message,output,action('复制更新任务',async()=>{if(!output.value){message.textContent='请先准备更新任务。';return;}try{await navigator.clipboard.writeText(output.value);message.textContent='已复制，请粘贴到 Codex 聊天执行。';}catch{output.focus();output.select();message.textContent='请复制已选中的更新任务。';}}));section.append(request);
+}
 function render(){
  by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>k!=='metrics').map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
- const root=by('main');root.replaceChildren();if(tab==='daily'){renderDailyPage(root);return;}renderDailyEntry(root);
+ by('tabs').append(action('Q&A',()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;edit=null;workflowSeed=null;tab='qa';render();},tab==='qa'?'active':''));
+ const root=by('main');root.replaceChildren();if(tab==='qa'){renderQaPage(root);return;}if(tab==='daily'){renderDailyPage(root);return;}renderDailyEntry(root);
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
  const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);
@@ -213,7 +229,7 @@ function render(){
 }
 render();
 </script>
-<script src="cloud-ui.js?v=20261211-weekly-dashboard-1"></script>
+<script src="cloud-ui.js?v=20261212-qa-entry-1"></script>
 </html>
 
 

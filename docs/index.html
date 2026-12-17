@@ -35,7 +35,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .daily-page{width:100%;min-width:0}.daily-page .table-scroll input{width:105px}.daily-page .data-table td:first-child{min-width:240px;max-width:360px;white-space:normal;padding:12px}.daily-page>h2{margin-bottom:16px}
 .topic-edit-button{font-size:13px;padding:4px 10px;margin:0 0 10px 10px;vertical-align:baseline}
 .weekly-summary{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0;padding:18px;background:#f5faf7;border:1px solid #d5e3dd;border-radius:12px}.weekly-summary p{flex-basis:100%;font-size:13px;margin:0}.weekly-count{flex:1;min-width:180px;font-size:20px;font-weight:600;padding:22px 14px;background:#fff}
-.life{min-width:0;color:#153e33}.lifeRow,.lifeTask{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:12px 0}.lifeMsg{margin-left:auto;font-size:13px}.lifeStrip{background:#153f32;color:white;padding:16px;border-radius:12px}.lifeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:15px 0}.lifeStrip+.lifeGrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}.life article,.life details{padding:16px;border:1px solid #d4e5dd;background:#f6faf8;border-radius:12px;min-width:0;overflow-wrap:anywhere}.life strong{display:block;font-size:24px;margin:8px 0}.life summary{cursor:pointer}.life summary span{float:right;color:#247359}.life summary div,.life small{color:#567368;font-size:13px;margin-top:8px}.life progress{width:100%;height:10px;accent-color:#237659}.lifeAlert{padding:12px;background:#fff6e4;color:#785013;border-radius:8px}.life label{display:block;margin:10px 0}.lifeTask input{width:20px}.lifeTask span{flex:1;overflow-wrap:anywhere}.lifeTask input:checked+span{text-decoration:line-through;color:#638074}.lifeTask button{padding:4px 8px}.life article>input{margin:10px 0}.life h3{margin:8px 0}
+.life{min-width:0;color:#153e33}.lifeRow,.lifeTask{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:12px 0}.lifeMsg{margin-left:auto;font-size:13px}.lifeStrip{background:#153f32;color:white;padding:16px;border-radius:12px}.lifeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:15px 0}.lifeMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}.life article,.life details{padding:16px;border:1px solid #d4e5dd;background:#f6faf8;border-radius:12px;min-width:0;overflow-wrap:anywhere}.life strong{display:block;font-size:24px;margin:8px 0}.life summary{cursor:pointer}.life summary span{float:right;color:#247359}.life summary div,.life small{color:#567368;font-size:13px;margin-top:8px}.life progress{width:100%;height:10px;accent-color:#237659}.lifeAlert{padding:12px;background:#fff6e4;color:#785013;border-radius:8px}.life label{display:block;margin:10px 0}.lifeTask input{width:20px}.lifeTask span{flex:1;overflow-wrap:anywhere}.lifeTask input:checked+span{text-decoration:line-through;color:#638074}.lifeTask button{padding:4px 8px}.life article>input{margin:10px 0}.life h3{margin:8px 0}
+.lifeAlert{margin-bottom:14px;overflow-wrap:anywhere}.lifeAlert h3{color:#815313}.lifeRow>input{flex:1;min-width:130px}.life form>details{margin:12px 0}.life details[hidden]{display:none}.life article button{white-space:normal;overflow-wrap:anywhere}.life textarea{width:100%;line-height:1.6}.life summary div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -119,50 +120,79 @@ function renderLife(root){
  i.oninput=()=>{obj[k]=i.value;dirty=true;msg.textContent='有修改待保存';refresh()}
  wrap.append(i);parent.append(wrap);return i
  }
- const strip=el('div','','lifeStrip');form.append(strip)
- const stats=el('div','','lifeGrid');form.append(stats)
- const alert=el('p','','lifeAlert');form.append(alert)
- const source=el('div','','lifeRow');source.append(el('span','本周自媒体  ·  待发布 '+w.pending.length+' 篇　已发布 '+w.published.length+' 篇　待跟进 '+w.customers.length+' 位'),action('打开每日工作台',openDailyDesk));form.append(source)
- const split=el('div','','lifeGrid');form.append(split)
- const tasks=el('article'),review=el('article');split.append(tasks,review)
- const count=el('h3');tasks.append(count,el('small',w.from+' 至 '+w.to))
- const rows=el('div');tasks.append(rows)
- function task(t){
- const row=el('div','','lifeTask'),check=el('input');check.type='checkbox';check.checked=!!t.done;check.setAttribute('aria-label',t.title+' 完成')
- check.onchange=()=>{t.done=check.checked;dirty=true;msg.textContent='有修改待保存';refresh()}
- row.append(check,el('span',t.title),action('移除',()=>{days.splice(days.indexOf(t),1);row.remove();dirty=true;msg.textContent='有修改待保存';refresh()}));rows.append(row)
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
+ const block=(title,parent=form)=>{
+   const d=el('details');d.append(el('summary',title));parent.append(d);return d
  }
- days.forEach(task)
- const add=el('input');add.placeholder='输入本周行动';add.setAttribute('aria-label','本周行动')
- function insert(){if(!add.value.trim())return;const t={title:add.value.trim()};days.push(t);task(t);add.value='';dirty=true;msg.textContent='有修改待保存';refresh()}
+ const alertBox=el('article','','lifeAlert'),todayBox=el('article'),count=el('h3')
+ form.append(alertBox,todayBox)
+ const rows=el('div'),otherRows=el('div'),add=el('input')
+ add.placeholder='今天要完成什么？';add.setAttribute('aria-label','今日任务')
+ const editRow=el('div','','lifeRow')
+ editRow.append(add,action('添加行动',insert))
+ todayBox.append(count,rows,editRow)
+ const other=block('本周其他行动',todayBox);other.append(otherRows)
+ const strip=el('h3')
+ const review=el('div'),stats=el('div','','lifeGrid lifeMetrics')
+ const source=el('div','','lifeRow')
+ source.append(el('span','本周待发布 '+w.pending.length+' 篇 · 已发布 '+w.published.length+' 篇 · 待跟进 '+w.customers.length+' 位'),action('打开每日工作台',openDailyDesk))
+ const all=()=>Object.entries(model.weeks).flatMap(([week,list])=>list.map(t=>({week,list,t})))
+ function changed(){dirty=true;msg.textContent='有修改待保存';refresh()}
+ function task(parent,{list,t},promote=false){
+   const row=el('div','','lifeTask'),check=el('input')
+   check.type='checkbox';check.checked=!!t.done;check.setAttribute('aria-label',t.title+' 完成')
+   check.onchange=()=>{t.done=check.checked;changed()}
+   row.append(check,el('span',(t.date&&t.date!==today?t.date+' · ':'')+t.title))
+   if(promote&&!t.done)row.append(action('放到今天',()=>{t.date=today;changed()}))
+   row.append(action('移除',()=>{list.splice(list.indexOf(t),1);changed()}));parent.append(row)
+ }
+ add.oninput=()=>{dirty=true;msg.textContent='有修改待保存'}
+ function insert(){if(!add.value.trim())return;days.push({title:add.value.trim(),date:today});add.value='';changed()}
  add.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();insert()}}
- tasks.append(add,action('添加行动',insert))
+ function drawDay(){
+   const entries=all(),now=entries.filter(x=>x.t.date===today)
+   const late=entries.filter(x=>x.t.date&&x.t.date<today&&!x.t.done)
+   const rest=entries.filter(x=>x.week===w.from&&x.t.date!==today&&(!x.t.date||x.t.date>today||x.t.done))
+   const topics=w.pending.filter(t=>t.date===today),customers=w.customers.filter(c=>c.next===today)
+   const missed=data.topics.filter(t=>t.date&&t.date<today&&!CreatorWorkflow.topicProgress(data,t).published)
+   const overdue=w.customers.filter(c=>c.next<today)
+   alertBox.replaceChildren(el('h3','异常提醒'))
+   if(period.issues)alertBox.append(el('div',period.issues))
+   late.forEach(x=>task(alertBox,x,true))
+   if(missed.length||overdue.length)alertBox.append(el('div','逾期未发布 '+missed.length+' 篇 · 逾期客户跟进 '+overdue.length+' 位'),action('查看选题',()=>openWorkflow('topics')),action('查看客户',()=>openWorkflow('customers')))
+   if(alertBox.children.length===1)alertBox.append(el('div','暂无已记录的异常或逾期事项'))
+   rows.replaceChildren();otherRows.replaceChildren();other.hidden=!rest.length
+   rest.forEach(x=>task(otherRows,x,true));now.forEach(x=>task(rows,x))
+   count.textContent='今日任务 · '+today.slice(5)+'　待办 '+(now.filter(x=>!x.t.done).length+topics.length+customers.length)+' 项'
+   if(topics.length)rows.append(action('发布 · '+topics.map(t=>t.title).join('、'),()=>openWorkflow('topics')))
+   if(customers.length)rows.append(action('跟进 · '+customers.map(c=>c.title).join('、'),()=>openWorkflow('customers')))
+   if(!rows.children.length)rows.append(el('small','今天还没有安排。可添加任务或从本周行动中选取。'))
+ }
  review.append(el('h3','月度复盘'));field(review,period,'issues','异常跟进','需要核对或跟进的事项');field(review,period,'review','本月成果与下月调整','做成了什么？哪里卡住了？下一步做什么？','area')
- form.append(el('h3','七大板块'),el('small','展开板块填写目标、行动和进度。自媒体数据自动读取，其余由你更新。'))
+ form.append(strip,el('small','展开板块查看计划并更新进度。今日任务来自工作台，未连接苹果提醒事项。'))
  const grid=el('div','','lifeGrid');form.append(grid)
  const redraw=[]
  for(const name of names){
  const item=model.areas[name]??={},d=el('details'),s=el('summary'),title=el('b',name),value=el('span'),bar=el('progress'),brief=el('div')
- bar.max=100;s.append(title,value,bar,brief);d.append(s);grid.append(d)
- field(d,item,'goal','总目标');field(d,item,'steps','拆分');field(d,item,'next','下一步行动');field(d,item,'review','回顾')
+ bar.max=100;s.append(title,value,bar,brief);d.append(s);grid.append(d);if(name==='事业工作')d.append(source)
+ field(d,item,'goal','总目标');field(d,item,'steps','拆分','','area').rows=6;field(d,item,'next','下一步行动');field(d,item,'review','回顾')
  const pct=field(d,item,'pct','目标进度（%）','','number');pct.min=0;pct.max=100
- redraw.push(()=>{bar.hidden=!item.pct;bar.value=Number(item.pct)||0;value.textContent=item.pct?item.pct+'%':'待设定';brief.textContent=item.next||item.goal||'点击设定目标'})
+ redraw.push(()=>{bar.hidden=!item.pct;bar.value=Number(item.pct)||0;value.textContent=item.pct?item.pct+'%':'待更新';brief.textContent=item.next||item.goal||'点击设定目标'})
  }
- const detail=el('details'),inputGrid=el('div','','lifeGrid');detail.append(el('summary','更新本月数据与长期目标'),inputGrid);form.append(detail)
+ const detail=el('details'),inputGrid=el('div','','lifeGrid');detail.append(el('summary','更新本月数据与长期目标'),stats,inputGrid);form.append(detail);block('月度复盘与异常记录').append(review)
  for(const k of metrics)field(inputGrid,period,k,k,'未记录','number')
  const targets=model.targets??={}
  for(const k of metrics.slice(0,3))field(inputGrid,targets,k,'月目标 · '+k,'选填','number').min=0
  function refresh(){
- const done=days.filter(t=>t.done).length
- count.textContent='本周行动  '+done+' / '+days.length
- strip.textContent='本周剩余 '+(days.length-done)+' 项　 ·　 已设目标 '+names.filter(n=>model.areas[n].goal).length+' / 7'
+ drawDay()
+ strip.textContent='目标进度 · 七大板块'
  stats.replaceChildren()
  for(const k of metrics){
  const card=el('article');card.append(el('small',k),el('strong',period[k]||'—'))
  if(+targets[k]>0&&period[k]){const p=el('progress');p.max=100;p.value=Math.max(0,100*period[k]/targets[k]);card.append(p,el('small','目标 '+targets[k]))}
  stats.append(card)
  }
- alert.textContent='异常跟进　'+(period.issues||'暂未记录')
+
  redraw.forEach(f=>f())
  }
  refresh()

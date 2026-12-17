@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>自媒体工作台 · 云端版</title>
+<title>人生管理系统 · 云端版</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf3f1;color:#13352f;font:16px/1.55 "Microsoft YaHei",sans-serif}header{background:#12392f;color:white;padding:32px max(5vw,20px)}h1,h2,p{margin:0 0 12px}header p{color:#d3e7dc}nav,main{max-width:1160px;margin:auto;padding:20px}nav{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:0}button,input,textarea,select{font:inherit;border-radius:8px;border:1px solid #a5bdb4;padding:9px 12px;color:inherit;background:white}button{cursor:pointer}button.active,button.primary{background:#185845;color:white;border-color:#185845}.grid{display:grid;grid-template-columns:minmax(250px,1fr) minmax(300px,1.8fr);gap:16px}section,article{background:#fff;padding:20px;border:1px solid #d5e3dd;border-radius:14px}article{margin:12px 0}label{display:block;margin:8px 0}label>*{display:block;width:100%;margin-top:4px}textarea{min-height:85px;resize:vertical}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.muted,small{color:#46675e}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.meta{overflow-wrap:anywhere}dialog{max-width:min(700px,95vw);width:100%;border:0;border-radius:14px;padding:20px}dialog textarea{width:100%;height:55vh}dialog::backdrop{background:#132f28bb}@media(max-width:700px){.grid{grid-template-columns:1fr}}
 .exposure-chart{background:#f5faf7}.exposure-chart h3{margin:0 0 10px}.exposure-total{font-size:1.25rem;font-weight:700}.exposure-row{margin:12px 0}.exposure-label{display:flex;gap:12px;justify-content:space-between;overflow-wrap:anywhere}.exposure-track{height:12px;background:#e1ece7;border-radius:8px;overflow:hidden;margin:4px 0}.exposure-bar{height:100%;background:#22775e;border-radius:8px}
@@ -41,7 +41,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
-<header><h1>自媒体工作台</h1><p>补充素材、安排每周选题、制作双语内容、登记发布。</p></header>
+<header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
 <form id="login-form"><label>邮箱<input id="account-email" type="email" autocomplete="username" required></label><label>工作台密码<input id="account-password" type="password" autocomplete="current-password" required></label><button id="login-submit" class="primary">登录工作台</button><p class="muted">这是工作台的独立账号，初次使用需先完成账号设置。</p></form>
@@ -97,6 +97,104 @@ function renderQaPage(root){
  const output=el('textarea');output.readOnly=true;output.rows=12;output.setAttribute('aria-label','Q&A 更新任务');const message=el('p','选择账号和日期，准备任务后复制到 Codex 聊天执行。需要小红书保持登录；这里不会自动读取对话或发送回复。','muted');
  request.append(action('准备更新任务',()=>{const target=qaDocumentUrl(url.value);if(!target||!account.value||!start.value||!end.value||start.value>end.value){message.textContent='请填写有效文档链接、选择账号和完整日期范围（开始日期不能晚于结束日期）。';return;}output.value=['请更新我的小红书客户问答 Q&A 在线文档。','文档：'+target,'小红书账号：'+account.value,'对话范围：'+start.value+' 至 '+end.value+'（Asia/Shanghai，含首尾日期）','请从已登录后台读取这个账号可访问的对话；先核对账号。无法访问的范围请说明，不要当作没有对话。','先读取现有文档，按问题去重合并，保留人工修改和已有内容。整理常见问题、客户顾虑和参考回答，并标记账号、来源日期范围和更新日期。','原对话未明确回答的内容列为待确认，不推测价格、车况或交易承诺。隐去客户昵称、联系方式及其他个人信息，不复制完整聊天记录。','写入指定 Google 文档并核验结果，追加本次更新记录；不自动回复客户。'].join('\n');message.textContent='任务已准备好。复制到 Codex 聊天后执行。';},'primary'),message,output,action('复制更新任务',async()=>{if(!output.value){message.textContent='请先准备更新任务。';return;}try{await navigator.clipboard.writeText(output.value);message.textContent='已复制，请粘贴到 Codex 聊天执行。';}catch{output.focus();output.select();message.textContent='请复制已选中的更新任务。';}}));section.append(request);
 }
+function renderFinance(root){
+ if(!cloudReady)return
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
+ let model=structuredClone(data.financeDesk),month=window.financeMonth||today.slice(0,7)
+ const box=el('section','','life'),bar=el('div','','lifeRow'),msg=el('span','','lifeMsg'),form=el('form'),body=el('div')
+ form.onsubmit=e=>e.preventDefault()
+ root.append(box);box.append(el('h2','财富管理'),bar,msg,form);form.append(body)
+ function changed(){dirty=true;msg.textContent='有修改待保存'}
+ const save=action('保存财务',async()=>{
+  if(!model||!form.reportValidity())return
+  if([...form.querySelectorAll('input')].some(i=>!i.checkValidity()))return
+  if(model.bills.some(b=>!b.date||b.amount===''||!b.kind)||model.plans.some(p=>!p.title?.trim())){msg.textContent='请补全账单日期、金额、用途和产品名称';return}
+  if(await persist({...data,financeDesk:model})){window.financeMonth=month;render()}
+ },'primary')
+ const pick=el('input');pick.type='month';pick.value=month;pick.setAttribute('aria-label','核算月份')
+ pick.onchange=()=>{if(pick.value){month=pick.value;window.financeMonth=month;draw()}}
+ bar.append(pick,save,action('导出财务备份',()=>{if(model)downloadBackup(model,'财务备份-'+today+'.json')}))
+ if(!model){
+  const file=el('input');file.type='file';file.accept='.json';file.setAttribute('aria-label','导入财务备份')
+  file.onchange=async()=>{try{
+   const v=JSON.parse(await file.files[0].text())
+   if(v.schema!=='life-finance-1'||!Array.isArray(v.bills)||!Array.isArray(v.plans)||!v.months)throw Error()
+   model=v;month=Object.keys(v.months).sort().pop()||month;pick.value=month;draw();file.disabled=true;changed()
+   msg.textContent='导入预览 · '+v.bills.length+' 笔账单 · '+v.plans.length+' 条产品记录，核对后点击保存财务'
+  }catch{msg.textContent='请选择有效的财务备份 JSON 文件'}}
+  box.insertBefore(file,form);return
+ }
+ draw()
+ function draw(){
+  body.replaceChildren()
+  const m=model.months[month]??={fixed:'1000',daily:'460'}
+  const grid=()=>el('div','','lifeGrid'),money=n=>n==null||n===''?'待填写':Number(n).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元'
+  const details=(parent,label)=>{const d=el('details');d.append(el('summary',label));parent.append(d);return d}
+  function field(g,r,k,l,type='number',negative=false){
+   const label=el('label',l),i=el(Array.isArray(type)?'select':'input')
+   if(Array.isArray(type)){for(const v of type)i.add(new Option(v||'待确认',v))}
+   else {i.type=type;if(type==='number'){i.step='any';if(!negative)i.min=0}}
+   i.value=r[k]??'';i.oninput=()=>{r[k]=i.value;changed();update()};label.append(i);g.append(label)
+  }
+  const stats=grid(),summary=el('p'),inputs=grid(),budget=grid(),review=el('div')
+  body.append(el('h3',month+' 月度核算'),stats,budget,summary)
+  const editMonth=details(body,'填写收入、预算与余额');editMonth.append(inputs)
+  for(const [k,l] of [['income','实际收入'],['fixed','固定支出预算'],['daily','日常生活预算'],['deposit','存款余额（含活期）'],['invest','理财当前价值']])field(inputs,m,k,l)
+  field(editMonth,m,'notes','本月回顾与调整','text')
+  if(m.review){const p=el('p',m.review);p.style.whiteSpace='pre-line';details(body,'原表简析 · 导入时记录').append(p)}
+  function addRow(arr,row){arr.push(row);changed();draw();const ds=body.querySelectorAll('details[data-new]');for(const d of ds){d.open=true;d.scrollIntoView({block:'center'})}delete row.fresh}
+  function remove(d,arr,r){d.append(action('移除这条记录',()=>{if(confirm('确定移除这条记录？保存财务后生效。')){arr.splice(arr.indexOf(r),1);changed();draw()}}))}
+  const bills=model.bills.filter(b=>b.date.slice(0,7)===month)
+  const list=details(body,'本月账单明细 · '+bills.length+' 笔')
+  list.append(action('新增账单',()=>addRow(model.bills,{date:month===today.slice(0,7)?today:month+'-01',amount:'',kind:'消耗品／服务',budget:'日常生活',fresh:true})))
+  for(const b of bills){
+   const d=details(list,[b.date,b.kind,b.note,money(b.amount)].filter(Boolean).join(' · ')),g=grid();d.append(g)
+   if(b.fresh){list.open=true;d.dataset.new='1'}
+   field(g,b,'date','日期','date');field(g,b,'amount','金额');field(g,b,'kind','核算用途',['消耗品／服务','留存物品','理财投入','已报销垫付','待报销垫付','报销回款','账户转账'])
+   field(g,b,'budget','消费预算归属',['','固定支出','日常生活']);field(g,b,'note','备注','text');field(g,b,'check','确认说明','text')
+   if(b.raw)details(d,'原始账单').append(el('p',Object.entries(b.raw).map(([k,v])=>(model.headers[k]||k)+' '+(k==='A'?new Date((+v-25569)*86400000).toISOString().slice(0,10):v)).join(' · ')))
+   remove(d,model.bills,b)
+  }
+  body.append(el('h3','36 期存款与理财'),review)
+  const plans=details(body,'全部产品 · '+model.plans.length+' 条')
+  plans.append(el('p','原表日期可能是合同到期日或计划取出日，核实后分别填写。仅按实际到账日统计收益。'),action('新增产品',()=>addRow(model.plans,{title:'',kind:'定存',fresh:true})))
+  for(const p of model.plans){
+   const d=details(plans,[p.due||p.plan||p.original||'日期待核',p.kind,p.title,money(p.amount)].join(' · ')),g=grid();d.append(g)
+   if(p.fresh){plans.open=true;d.dataset.new='1'}
+   if(p.original)d.append(el('p','原表日期 '+p.original+'（性质待核）'))
+   field(g,p,'title','产品名称','text');field(g,p,'kind','分类',['定存','理财','高回报','已到期']);field(g,p,'amount','购买金额');field(g,p,'bought','购入日期','date')
+   field(g,p,'due','合同到期日','date');field(g,p,'plan','计划取出日','date');field(g,p,'expected','预期收益','number',true);field(g,p,'actual','实际收益','number',true);field(g,p,'received','实际到账日','date');field(g,p,'notes','续存与调整','text')
+   remove(d,model.plans,p)
+  }
+  function update(){
+   const rows=model.bills.filter(b=>b.date.startsWith(month)),sum=(a,k='amount')=>a.reduce((n,r)=>n+Math.round(100*Number(r[k]||0)),0)/100
+   const personal=rows.filter(b=>['消耗品／服务','留存物品'].includes(b.kind)),expense=sum(personal),total=k=>sum(rows.filter(b=>b.kind===k))
+   stats.replaceChildren();budget.replaceChildren();review.replaceChildren()
+   function card(parent,l,v){const c=el('article');c.append(el('small',l),el('strong',money(v)));parent.append(c);return c}
+   const has=v=>v!=null&&v!==''
+   card(stats,'实际收入',m.income);card(stats,'已记录个人消费',rows.length?expense:null);card(stats,'收入减个人消费',has(m.income)&&rows.length?m.income-expense:null)
+   card(stats,'已核对金融资产',has(m.deposit)&&has(m.invest)?+m.deposit+ +m.invest:null)
+   for(const [l,k] of [['固定支出','fixed'],['日常生活','daily']]){
+    const n=sum(personal.filter(b=>b.budget===l)),c=card(budget,l,rows.length?n:null)
+    if(has(m[k])&&rows.length){const diff=Math.round((m[k]-n)*100)/100,prog=el('progress');prog.max=Math.max(1,+m[k]);prog.value=n;c.append(prog,el('small','预算 '+money(m[k])+' · '+(diff<0?'超出 ':'剩余 ')+money(Math.abs(diff))))}
+   }
+   const gap=Math.round((total('已报销垫付')-total('报销回款'))*100)/100
+   summary.textContent=rows.length?'留存物品 '+money(total('留存物品'))+'，理财买入 '+money(total('理财投入'))+'，待报销 '+money(total('待报销垫付'))+'。'+(gap?'已报销垫付与回款记录相差 '+money(Math.abs(gap))+'，请核对跨月回款。':'')+(personal.some(b=>!b.budget)?'有消费尚未归入预算。':''):'本月尚无账单。'
+   const products=model.plans,paid=products.filter(p=>p.received?.startsWith(month)&&has(p.actual)),pending=products.filter(p=>has(p.actual)&&!p.received)
+   card(review,'本月已记录到账收益',paid.length?sum(paid,'actual'):null)
+   review.append(el('p','未填到账日的收益 '+pending.length+' 笔'+(pending.length?'，合计 '+money(sum(pending,'actual')):'')+'。缺少日期 '+products.filter(p=>!p.original&&!p.due&&!p.plan).length+' 条。'))
+   const cal=grid();review.append(cal)
+   for(let j=0;j<36;j++){
+    const date=new Date(month+'-01T00:00:00Z');date.setUTCMonth(date.getUTCMonth()+j);const key=date.toISOString().slice(0,7)
+    const due=products.filter(p=>p.kind!=='已到期'&&(p.plan||p.due||p.original||'').startsWith(key))
+    const item=el('div');item.style.cssText='padding:10px;border-radius:9px;background:'+(due.length?'#e5f3ed':'#f6f6f3')
+    item.append(el('b',key),el('div',due.length?due.map(p=>(p.plan?'计划取出':p.due?'合同到期':'原表待核')+' · '+p.title).join('、'):'未排期'));cal.append(item)
+   }
+  }
+  update()
+ }
+}
+
 function renderLife(root){
  const box=el('section','','life');root.append(box)
  box.append(el('h2','人生总览'))
@@ -248,8 +346,9 @@ function renderLife(root){
 function render(){
  by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>k!=='metrics').map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
  by('tabs').children[0].after(action('人生总览',()=>{if(tab==='life')return;if(dirty&&!confirm('放弃尚未保存的编辑？'))return;dirty=false;edit=null;workflowSeed=null;tab='life';render()},tab==='life'?'active':''))
+ by('tabs').children[1].after(action('财富管理',()=>{if(tab==='finance'||dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='finance';render()},tab==='finance'?'active':''))
  by('tabs').append(action('Q&A',()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;edit=null;workflowSeed=null;tab='qa';render();},tab==='qa'?'active':''));
- const root=by('main');root.replaceChildren();if(tab==='life'){renderLife(root);return}if(tab==='qa'){renderQaPage(root);return;}if(tab==='daily'){renderDailyPage(root);return;}renderDailyEntry(root);
+ const root=by('main');root.replaceChildren();if(tab==='finance'){renderFinance(root);return}if(tab==='life'){renderLife(root);return}if(tab==='qa'){renderQaPage(root);return;}if(tab==='daily'){renderDailyPage(root);return;}renderDailyEntry(root);
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
  const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);

@@ -216,24 +216,26 @@ function renderDailyPage(root){
     dialog.append(trash);
   }
   dialog.append(el('h3','每周数据录入'));
-  const controls=el('div','','list-tools'),range=el('select');range.setAttribute('aria-label','补录帖子范围');range.add(new Option('上周（周一至周日）','lastWeek'));range.add(new Option('最近7天','recent'));controls.append(range);
+  const controls=el('div','','list-tools'),range=el('select');range.setAttribute('aria-label','补录帖子范围');range.add(new Option('上周（周一至周日）','lastWeek'));range.add(new Option('最近7天','recent'));range.add(new Option('全部已发布','all'));controls.append(range);
   const date=el('input');date.type='date';date.setAttribute('aria-label','统计记录日期');date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());controls.append(date);dialog.append(controls);
   const area=el('div');dialog.append(area);let entries=[];
   const draw=()=>{
     area.replaceChildren();entries=[];const bounds=CreatorWorkflow.weekRange(undefined,range.value==='recent');
-    area.append(el('p','发文范围：'+bounds.from+' 至 '+bounds.to+'。请填写当前累计数据；空白表示未提供，0需明确填写。','muted'));
-    const posts=data.posts.filter(post=>{const day=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date;return (!post.status||post.status==='已发布')&&day>=bounds.from&&day<=bounds.to;});
+    area.append(el('p',(range.value==='all'?'全部已发布':'发文范围：'+bounds.from+' 至 '+bounds.to)+'。请填写当前累计数据；空白表示未提供，0需明确填写。','muted'));
+    const posts=data.posts.filter(post=>{const day=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date;return (!post.status||post.status==='已发布')&&(range.value==='all'||day>=bounds.from&&day<=bounds.to);});
     if(!posts.length){area.append(el('p','该范围内暂无已发布帖子。'));return;}
     const scroll=el('div','','table-scroll'),table=el('table','','data-table'),head=el('tr');
     for(const text of ['帖子 / 平台 / 账号','播放 / 浏览','点赞','评论','收藏','分享'])head.append(el('th',text));const thead=el('thead');thead.append(head);table.append(thead);const body=el('tbody');table.append(body);
     const fields=['views','likes','comments','saves','shares'];
     for(const post of posts){
-      const tr=el('tr'),label=el('td');label.append(el('strong',post.title),el('div',[post.platform,post.account||'未分配账号'].join(' · ')));tr.append(label);const entry={posts:post.id,inputs:{}};
+      const tr=el('tr'),label=el('td');label.append(el('strong',post.title),el('div',[post.platform,post.account||'未分配账号'].join(' · ')));tr.append(label);const entry={posts:post.id,inputs:{},dialog};
       const current=data.metrics.find(metric=>metric.posts===post.id&&metric.date===date.value);
-      for(const field of fields){const cell=el('td'),input=el('input');input.type='number';input.min='0';input.step='1';input.setAttribute('aria-label',post.title+' '+field);input.value=current?.[field]??'';input.oninput=()=>{dialog.dataset.dirty='1';dirty=true;};entry.inputs[field]=input;cell.append(input);tr.append(cell);}
+      for(const field of fields){const cell=el('td'),input=el('input');input.type='number';input.min='0';input.step='1';input.setAttribute('aria-label',post.title+' '+field);input.value=current?.[field]??'';input.oninput=()=>{dialog.dataset.dirty='1';dirty=true;entry.changed=true;};entry.inputs[field]=input;cell.append(input);tr.append(cell);}
       entries.push(entry);body.append(tr);
     }
     scroll.append(table);area.append(scroll);
+    area.append(el('h3','帖子转化与投流'),el('p','按平台填写截至所选日期的累计人数，同一人只算一次。留资指主动留下有效联系方式。广告人数包含在总人数中。空白表示未知，分母为零时显示 —。','muted'))
+    posts.forEach((p,i)=>conversionPanel(area,p,entries[i],date.value))
   };
   const redraw=()=>{if(dialog.dataset.dirty&&!confirm('切换将清空本次未保存输入，继续？'))return false;dialog.dataset.dirty='';dirty=false;draw();return true;};
   let previousRange=range.value,previousDate=date.value;
@@ -241,8 +243,84 @@ function renderDailyPage(root){
   dialog.append(action('保存本次数据',async()=>{
     try{
       const values=entries.map(entry=>({posts:entry.posts,...Object.fromEntries(Object.entries(entry.inputs).map(([key,input])=>[key,input.value]))}));
-      const next=CreatorWorkflow.weeklySave(data,values,date.value,()=>crypto.randomUUID());
+      if(!date.value)throw Error('请选择统计日期')
+      const changed=entries.filter(e=>e.changed)
+      if(!changed.length)throw Error('请先填写数据')
+      const metrics=values.filter((v,i)=>entries[i].changed&&Object.keys(entries[i].inputs).some(k=>v[k]!==''))
+      const next=metrics.length?CreatorWorkflow.weeklySave(data,metrics,date.value,()=>crypto.randomUUID()):{...data,metrics:data.metrics.slice()}
+      for(const e of changed){
+        if(Object.values(e.inputs).some(i=>!i.validity.valid))throw Error('互动数据请填非负整数')
+        const c=e.readConversion(),p=data.posts.find(p=>p.id===e.posts)
+        if(next.metrics.filter(m=>m.posts===e.posts&&m.date===date.value).length>1)throw Error('同日多条记录，请先核对')
+        const n=next.metrics.findIndex(m=>m.posts===e.posts&&m.date===date.value)
+        const metric=n<0?{id:crypto.randomUUID(),posts:e.posts,date:date.value,title:p.title+' · '+date.value}:{...next.metrics[n]}
+        if(n<0&&!c.paid&&Object.keys(c).length===1)throw Error('请至少填写一项数据')
+        metric.conversion=c
+        if(n<0)next.metrics.push(metric);else next.metrics[n]=metric
+      }
       if(await persist(next)){dialog.dataset.dirty='';render();}
     }catch(error){alert(error.message);}
   },'primary'),el('p','每周一提醒补录上周数据并检查客户跟进。保存后更新数据一览和图表，保留此前日期的历史统计。','muted'));
+}
+
+function conversionPanel(area,post,entry,date){
+ const card=el('article'),heading=el('h4',[post.platform,post.account,post.title].filter(Boolean).join(' · '))
+ card.style.cssText='padding:16px;margin-top:14px;border:1px solid #bfd4ca;border-radius:14px;overflow-wrap:anywhere'
+ const history=data.metrics.filter(m=>m.posts===post.id).sort((a,b)=>b.date.localeCompare(a.date))
+ const old=history.find(m=>m.date===date)?.conversion||{}
+ const linked=data.customers.filter(c=>c.posts===post.id)
+ card.append(heading,el('small','关联客户档案 '+linked.length+' 条，含联系方式 '+linked.filter(c=>c.contact?.trim()).length+' 条。请按实际人数去重填报。'))
+ const grid=()=>{const g=el('div');g.style.cssText='display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));margin:12px 0';return g}
+ const base=grid(),ads=grid(),result=el('div'),fields={}
+ const names={asks:'咨询人数',leads:'留资人数',buyers:'成交人数',spend:'实际花费（元）',clicks:'广告点击次数',paidAsks:'广告归因咨询人数',paidLeads:'广告归因留资人数'}
+ for(const [k,label] of Object.entries(names)){
+  const wrap=el('label',label),i=el('input');i.type='number';i.min='0';i.step=k==='spend'?'0.01':'1';i.placeholder='未统计';i.value=old[k]??'';i.style.width='100%'
+  fields[k]=i;wrap.append(i);(Object.keys(names).indexOf(k)<3?base:ads).append(wrap)
+ }
+ const paid=el('select'),wrap=el('label','是否投流')
+ for(const [v,l] of [['','待确认'],['no','未投流'],['yes','有投流']])paid.add(new Option(l,v))
+ paid.value=old.paid||'';wrap.append(paid);base.append(wrap)
+ result.style.cssText='background:#eff7f3;color:#143d32;padding:12px;border-radius:10px;line-height:1.8'
+ card.append(base,ads,result);area.append(card)
+ function read(){
+  const c={paid:paid.value}
+  for(const [k,i] of Object.entries(fields)){
+   if(ads.contains(i)&&paid.value!=='yes')continue
+   if(!i.validity.valid||(i.value!==''&&+i.value>Number.MAX_SAFE_INTEGER))throw Error(names[k]+'请填写非负'+(k==='spend'?'金额，最多两位小数':'整数'))
+   if(i.value!=='')c[k]=+i.value
+  }
+  for(const [a,b] of [['leads','asks'],['paidAsks','asks'],['paidLeads','leads'],['paidLeads','paidAsks'],['buyers','asks']])
+   if(c[a]>c[b])throw Error(names[a]+'不能超过'+names[b])
+  return c
+ }
+ const rate=(a,b)=>a!=null&&b>0?(100*a/b).toFixed(2)+'%':'—'
+ const cost=(a,b)=>a!=null&&b>0?'¥'+(a/b).toFixed(2):'—'
+ function summary(c,v){
+  const lines=['浏览→咨询 '+rate(c.asks,v)+'　咨询→留资 '+rate(c.leads,c.asks)+'　咨询→成交 '+rate(c.buyers,c.asks)]
+  if(c.paid==='yes'){
+   lines.push('单次点击 '+cost(c.spend,c.clicks)+'　单次咨询 '+cost(c.spend,c.paidAsks)+'　单条留资 '+cost(c.spend,c.paidLeads))
+   if(c.spend>0&&c.paidLeads===0)lines.push('已有花费，尚无归因留资。先核对归因窗口和咨询承接，再考虑加预算。')
+   else if(c.paidLeads==null||c.paidAsks==null||c.spend==null)lines.push('请补齐广告花费和归因人数，不能用全帖人数代替广告效果。')
+  }else lines.push(c.paid==='no'?'未投流':'投流情况待确认')
+  if(v>0&&c.asks===0)lines.push('有浏览但暂无咨询，可检查帖子是否说清咨询方式。')
+  else if(c.asks>0&&c.leads===0)lines.push('有人咨询但还没有留资，复查私信中客户在哪一步停止沟通。')
+  return lines.join('\n')
+ }
+ result.style.whiteSpace='pre-line'
+ function update(){
+  ads.style.display=paid.value==='yes'?'grid':'none'
+  try{result.textContent=summary(read(),Number(entry.inputs.views.value))}catch(e){result.textContent=e.message}
+ }
+ for(const i of [...Object.values(fields),paid,entry.inputs.views])i.addEventListener('input',()=>{entry.dialog.dataset.dirty="1";dirty=true;entry.changed=true;update()})
+ entry.readConversion=read
+ update()
+ const previous=history.filter(m=>m.conversion&&m.date!==date)
+ if(previous.length){
+  const d=el('details');d.append(el('summary','查看其他日期的记录（'+previous.length+'）'))
+  for(const m of previous){
+   const c=m.conversion
+   d.append(el('h4',m.date),el('div','浏览 '+(m.views??'—')+' · '+Object.keys(names).filter(k=>c[k]!=null).map(k=>names[k]+' '+c[k]).join(' · ')),el('p',summary(c,m.views)))
+  }
+  card.append(d)
+ }
 }

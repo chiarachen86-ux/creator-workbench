@@ -158,14 +158,31 @@ function renderFinance(root){
   body.append(el('h3','36 期存款与理财'),review)
   const plans=details(body,'全部产品 · '+model.plans.length+' 条')
   plans.append(el('p','原表日期可能是合同到期日或计划取出日，核实后分别填写。仅按实际到账日统计收益。'),action('新增产品',()=>addRow(model.plans,{title:'',kind:'定存',fresh:true})))
+  const matured=p=>p.kind==='已到期'||Boolean(p.due&&p.due<=today)
+  const productRows=[]
+  function orderProducts(){
+   for(const {p,d} of productRows){
+    const done=matured(p),label=d.firstElementChild
+    label.textContent=[p.due||p.plan||p.original||'日期待核',done?'已到期':p.kind,p.title,money(p.amount)].join(' · ')
+    label.style.color=done?'#bc2222':''
+    if(done)d.style.backgroundColor='#fff5f5'
+    else d.style.backgroundColor=''
+   }
+   const ordered=productRows.slice().sort((a,b)=>Number(matured(a.p))-Number(matured(b.p)))
+   let prev=plans.querySelector('button')
+   for(const {d} of ordered){if(prev.nextElementSibling!==d)prev.after(d);prev=d}
+  }
   for(const p of model.plans){
    const d=details(plans,[p.due||p.plan||p.original||'日期待核',p.kind,p.title,money(p.amount)].join(' · ')),g=grid();d.append(g)
    if(p.fresh){plans.open=true;d.dataset.new='1'}
    if(p.original)d.append(el('p','原表日期 '+p.original+'（性质待核）'))
    field(g,p,'title','产品名称','text');field(g,p,'kind','分类',['定存','理财','高回报','已到期']);field(g,p,'amount','购买金额');field(g,p,'bought','购入日期','date')
    field(g,p,'due','合同到期日','date');field(g,p,'plan','计划取出日','date');field(g,p,'expected','预期收益','number',true);field(g,p,'actual','实际收益','number',true);field(g,p,'received','实际到账日','date');field(g,p,'notes','续存与调整','text')
+   productRows.push({p,d})
+   d.addEventListener('change',orderProducts)
    remove(d,model.plans,p)
   }
+  orderProducts()
   function update(){
    const rows=model.bills.filter(b=>b.date.startsWith(month)),sum=(a,k='amount')=>a.reduce((n,r)=>n+Math.round(100*Number(r[k]||0)),0)/100
    const personal=rows.filter(b=>['消耗品／服务','留存物品'].includes(b.kind)),expense=sum(personal),total=k=>sum(rows.filter(b=>b.kind===k))

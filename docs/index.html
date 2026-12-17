@@ -149,6 +149,51 @@ function renderLife(root){
  add.oninput=()=>{dirty=true;msg.textContent='有修改待保存'}
  function insert(){if(!add.value.trim())return;days.push({title:add.value.trim(),date:today});add.value='';changed()}
  add.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();insert()}}
+ const phone=data.appleSync,apple=Array.isArray(phone?.items)?phone.items:[]
+ const due=apple.filter(x=>x.kind==='提醒'&&!x.done&&x.date===today)
+ const overduePhone=apple.filter(x=>x.kind==='提醒'&&!x.done&&x.date&&x.date<today)
+ function appleRow(parent,x){
+  const row=el('div',x.group+' · '+x.title)
+  if(x.notes&&['事业工作','家庭生活','学习成长'].includes(x.group)){
+   const d=block('查看备注',row);d.append(el('p',x.notes))
+  }
+  parent.append(row)
+ }
+ const sync=block('iPhone 同步 · '+(phone?.at?new Date(phone.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'等待首次同步'))
+ const runPhone=el('a','在 iPhone 上运行「人生同步」')
+ runPhone.href='scriptable:///run?scriptName='+encodeURIComponent('人生同步')
+ sync.append(el('p','仅从手机读取。请在苹果提醒事项中完成任务，再同步。首次运行需在 Scriptable 中登录。'),runPhone)
+ if(phone?.at){
+  const filter=el('input'),results=el('div')
+  filter.type='date';filter.min=phone.since;filter.max=phone.through;filter.value=phone.through
+  filter.setAttribute('aria-label','苹果记录日期')
+  sync.append(filter,results)
+  function showPhone(){
+   results.replaceChildren()
+   if(!filter.value||!filter.validity.valid)return
+   const date=filter.value,start=Date.parse(date+'T00:00:00+08:00'),end=start+86400000
+   const events=apple.filter(x=>x.kind==='日程'&&x.start<end&&x.end>start)
+   const reminders=apple.filter(x=>x.kind==='提醒'&&(x.completed===date||x.date===date))
+   const total=group=>{
+    let last=start,ms=0
+    for(const e of events.filter(x=>!x.allDay&&(!group||x.group===group)).sort((a,b)=>a.start-b.start)){
+     const until=Math.min(e.end,end)
+     ms+=Math.max(0,until-Math.max(last,e.start));last=Math.max(last,until)
+    }
+    return Math.round(ms/60000)
+   }
+   results.append(el('h3','日历覆盖 '+total()+' 分钟 · 事业工作 '+total('事业工作')+' 分钟'),el('small','按日历时段统计，重叠去重，全天不计。计划时段不代表实际用时。'))
+   for(const group of new Set(events.map(e=>e.group))){
+    const groupBox=block(group+' · '+total(group)+' 分钟',results)
+    for(const e of events.filter(x=>x.group===group))appleRow(groupBox,{...e,title:e.title+' · '+(e.allDay?'全天':Math.round((Math.min(e.end,end)-Math.max(e.start,start))/60000)+' 分钟')})
+   }
+   results.append(el('h3','当天完成 '+reminders.filter(x=>x.completed===date).length+' 项'))
+   for(const r of reminders)appleRow(results,{...r,title:r.title+(r.done?'（已完成）':'（未完成）')})
+  }
+  filter.onchange=showPhone
+  for(const name of ['input','change'])filter.addEventListener(name,e=>e.stopPropagation())
+  showPhone()
+ }
  function drawDay(){
    const entries=all(),now=entries.filter(x=>x.t.date===today)
    const late=entries.filter(x=>x.t.date&&x.t.date<today&&!x.t.done)
@@ -160,16 +205,18 @@ function renderLife(root){
    if(period.issues)alertBox.append(el('div',period.issues))
    late.forEach(x=>task(alertBox,x,true))
    if(missed.length||overdue.length)alertBox.append(el('div','逾期未发布 '+missed.length+' 篇 · 逾期客户跟进 '+overdue.length+' 位'),action('查看选题',()=>openWorkflow('topics')),action('查看客户',()=>openWorkflow('customers')))
+   overduePhone.forEach(x=>appleRow(alertBox,x))
    if(alertBox.children.length===1)alertBox.append(el('div','暂无已记录的异常或逾期事项'))
    rows.replaceChildren();otherRows.replaceChildren();other.hidden=!rest.length
    rest.forEach(x=>task(otherRows,x,true));now.forEach(x=>task(rows,x))
-   count.textContent='今日任务 · '+today.slice(5)+'　待办 '+(now.filter(x=>!x.t.done).length+topics.length+customers.length)+' 项'
+   count.textContent='今日任务 · '+today.slice(5)+'　待办 '+(now.filter(x=>!x.t.done).length+topics.length+customers.length+due.length)+' 项'
    if(topics.length)rows.append(action('发布 · '+topics.map(t=>t.title).join('、'),()=>openWorkflow('topics')))
    if(customers.length)rows.append(action('跟进 · '+customers.map(c=>c.title).join('、'),()=>openWorkflow('customers')))
+   due.forEach(x=>appleRow(rows,x))
    if(!rows.children.length)rows.append(el('small','今天还没有安排。可添加任务或从本周行动中选取。'))
  }
  review.append(el('h3','月度复盘'));field(review,period,'issues','异常跟进','需要核对或跟进的事项');field(review,period,'review','本月成果与下月调整','做成了什么？哪里卡住了？下一步做什么？','area')
- form.append(strip,el('small','展开板块查看计划并更新进度。今日任务来自工作台，未连接苹果提醒事项。'))
+ form.append(strip,el('small','展开板块查看计划并更新进度。苹果任务以最近一次手机同步为准。'))
  const grid=el('div','','lifeGrid');form.append(grid)
  const redraw=[]
  for(const name of names){

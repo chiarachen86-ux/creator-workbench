@@ -346,8 +346,31 @@ function renderLife(root){
  const item=model.areas[name]??={},d=el('details'),s=el('summary'),title=el('b',name),value=el('span'),bar=el('progress'),brief=el('div')
  bar.max=100;s.append(title,value,bar,brief);d.append(s);grid.append(d);if(name==='事业工作')d.append(source)
  field(d,item,'goal','总目标');field(d,item,'steps','拆分','','area').rows=6;field(d,item,'next','下一步行动');field(d,item,'review','回顾')
- const pct=field(d,item,'pct','目标进度（%）','','number');pct.min=0;pct.max=100
- redraw.push(()=>{bar.hidden=!item.pct;bar.value=Number(item.pct)||0;value.textContent=item.pct?item.pct+'%':'待更新';brief.textContent=item.next||item.goal||'点击设定目标'})
+ const idx={'事业工作':0,'财富管理':1,'身心健康':6}[name]
+ const setting=(model.resultSettings??={})[name]??={}
+ const lineResult=el('p');s.after(lineResult)
+ if(idx==null){
+  field(d,setting,'label','月度成果指标（含单位）',{'学习成长':'如 学习成果（篇）','家庭生活':'如 家庭时光（小时）','人生记录':'如 日记（篇）','重要日期':'如 提前安排的重要日期（个）'}[name])
+  field(d,setting,'goal','每月目标值','未设定','number').min=0
+  field(d,period,'result:'+name,'本月实际成果','未记录','number').min=0
+ }else{
+  if(idx===6)field(d,setting,'goal','每月运动目标（次）','暂不设定','number').min=0
+  d.append(action('更新本月数据',()=>{detail.open=true;detail.scrollIntoView({block:'center'});inputGrid.querySelectorAll('input')[idx].focus()}))
+ }
+ redraw.push(()=>{
+  const label=idx==null?setting.label?.trim():metrics[idx]
+  const goal=idx===0||idx===1?targets[label]:setting.goal
+  const actual=idx===1?passiveValue():period[idx==null?'result:'+name:label]
+  const ready=!!label&&+goal>0&&has(actual)
+  const ratio=ready?100*Number(actual)/goal:null
+  const fmt=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2})
+  bar.hidden=!ready;bar.value=Math.max(0,Math.min(100,ratio||0))
+  value.textContent=ready?fmt(ratio)+'%':!label||!(+goal>0)?'待设目标':'待录入'
+  brief.textContent=label?label+' · '+(has(actual)?fmt(actual):'待记录')+' / '+(+goal>0?fmt(goal):'未设定'):'待选成果指标'
+  lineResult.textContent=(ready?(+actual>=goal?'本月已达标':'距本月目标还差 '+fmt(goal-actual)):'仅按实际成果计算')+(idx===1?(has(period[label])?' · 使用月度总额':' · 仅统计有到账日的本月收益'):'')
+  return ready
+ })
+
  }
  const detail=el('details'),inputGrid=el('div','','lifeGrid');detail.append(el('summary','更新本月数据与长期目标'),stats,inputGrid);form.append(detail);block('月度复盘与异常记录').append(review)
  for(const k of metrics)field(inputGrid,period,k,k,'未记录','number')
@@ -421,6 +444,7 @@ function renderLife(root){
   budgetLines.push(line);if(rest<0)risks.push(line)
  }
  if(personal.some(b=>!b.budget))risks.push('有个人消费尚未归入预算')
+ const passiveValue=()=>has(period[metrics[1]])?period[metrics[1]]:paid.length?sum(paid,'actual'):null
  function homeRefresh(){
   const items=all(),week=items.filter(x=>x.week===w.from),now=items.filter(x=>x.t.date===today)
   const donePhone=apple.filter(x=>x.kind==='提醒'&&x.completed===today)
@@ -431,7 +455,7 @@ function renderLife(root){
   const work=model.areas['事业工作'].next
   if(work)weekly.prepend(el('p',work))
   tiles[1]('剩余 '+week.filter(x=>!x.t.done).length+' 项行动','待发布 '+w.pending.length+' · 待跟进 '+w.customers.length)
-  const passive=has(period[metrics[1]])?period[metrics[1]]:paid.length?sum(paid,'actual'):null
+  const passive=passiveValue()
   const asset=has(fm.deposit)&&has(fm.invest)?Number(fm.deposit)+Number(fm.invest):period[metrics[3]]
   tiles[2](money(passive),'本月被动收入 · 目标 '+money(targets[metrics[1]]))
   fin.replaceChildren(el('h3',month+' 财务概况'),...['金融资产 '+money(asset),'主动收入 '+money(period[metrics[0]]),'被动收入 '+money(passive),'其中已登记到账收益 '+(paid.length?money(sum(paid,'actual')):'暂无记录'),...budgetLines].map(v=>el('p',v)),el('small','被动收入优先显示手填月度总额，未填时显示已登记的到账收益。'))
@@ -439,7 +463,9 @@ function renderLife(root){
   tiles[3](sleep,exercise)
   health.replaceChildren(health.children[0],health.children[1],el('p',sleep+' · '+exercise),el('p','今日步数、孕周、用药 · 暂无同步数据'),el('p',model.areas['身心健康'].next||''))
   tiles[4](events.length?mins+' 分钟':'暂无日程','今日日历覆盖 · '+events.length+' 个时段')
-  tiles[5](names.filter(n=>has(model.areas[n].pct)).length+' / 7 已填进度','已设目标 '+names.filter(n=>model.areas[n].goal).length+' 项')
+  const available=redraw.map(f=>f()).filter(Boolean).length
+  const pct=i=>{const num=i?passive:period[metrics[0]],target=targets[metrics[i]];return has(num)&&+target>0?Number((100*num/target).toFixed(2))+'%':'待补充'}
+  tiles[5]('主动 '+pct(0)+' · 被动 '+pct(1),'本月可计算 '+available+' / 7 个板块')
   const late=items.filter(x=>x.t.date&&x.t.date<today&&!x.t.done).length+overduePhone.length
   const blank=alertBox.lastElementChild.textContent.startsWith('暂无已记录')
   if(blank&&risks.length)alertBox.lastElementChild.remove()
@@ -449,15 +475,15 @@ function renderLife(root){
  }
  function refresh(){
  drawDay();homeRefresh()
- strip.textContent='目标进度 · 七大板块'
+ strip.textContent='本月成果达成率 · 实际值 ÷ 月目标'
  stats.replaceChildren()
  for(const k of metrics){
- const card=el('article');card.append(el('small',k),el('strong',period[k]||'—'))
- if(+targets[k]>0&&period[k]){const p=el('progress');p.max=100;p.value=Math.max(0,100*period[k]/targets[k]);card.append(p,el('small','目标 '+targets[k]))}
+ const v=k===metrics[1]?passiveValue():period[k];const card=el('article');card.append(el('small',k),el('strong',has(v)?String(v):'—'))
+ if(+targets[k]>0&&has(v)){const p=el('progress');p.max=100;p.value=Math.max(0,100*v/targets[k]);card.append(p,el('small','目标 '+targets[k]))}
  stats.append(card)
  }
 
- redraw.forEach(f=>f())
+
  }
  refresh()
 }

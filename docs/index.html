@@ -49,7 +49,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261212-qa-entry-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
-<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261212-qa-entry-1"></script>
+<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=123d3ace"></script>
 <script>
 'use strict';
 const lists={
@@ -160,9 +160,9 @@ function renderLife(root){
   parent.append(row)
  }
  const sync=block('iPhone 同步 · '+(phone?.at?new Date(phone.at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'等待首次同步'))
- const runPhone=el('a','在 iPhone 上运行「人生同步」')
- runPhone.href='scriptable:///run?scriptName='+encodeURIComponent('人生同步')
- sync.append(el('p','仅从手机读取。请在苹果提醒事项中完成任务，再同步。首次运行需在 Scriptable 中登录。'),runPhone)
+ const runPhone=el('a','在 iPhone 上运行「人生同步 1」')
+ runPhone.href='scriptable:///run?scriptName='+encodeURIComponent('人生同步 1')
+ sync.append(el('p','今日任务按「分类｜任务」填写并保存，使用新版脚本同步到同名清单。完成后在苹果提醒事项中勾选，再同步。'),runPhone)
  if(phone?.at){
   const filter=el('input'),results=el('div')
   filter.type='date';filter.min=phone.since;filter.max=phone.through;filter.value=phone.through

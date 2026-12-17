@@ -41,7 +41,15 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 </style>
-<header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
+<style>
+.homeCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.homeCards button{white-space:normal;text-align:left;min-width:0;padding:16px;background:white;border:1px solid #c9ded5;color:#153e33;display:flex;flex-direction:column;align-items:start;overflow-wrap:anywhere}
+.homeCards button:hover,.homeCards button[aria-expanded=true]{background:#e1f3ea;border-color:#247359}
+.homeCards b{width:100%;font-size:14px}.homeCards b:after{content:'＋';float:right}.homeCards [aria-expanded=true] b:after{content:'−'}
+.homeCards strong{font-size:20px}.homeCards small{font-weight:400;margin-top:auto}.homeCards button:nth-child(7){color:#914719;background:#fff7eb}
+.homePanel{margin:16px 0;scroll-margin:20px}.homePanel [hidden],.homePanel[hidden]{display:none!important}
+@media(max-width:980px){.homeCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.homeCards button{padding:11px}.homeCards strong{font-size:16px}}
+</style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
 <form id="login-form"><label>邮箱<input id="account-email" type="email" autocomplete="username" required></label><label>工作台密码<input id="account-password" type="password" autocomplete="current-password" required></label><button id="login-submit" class="primary">登录工作台</button><p class="muted">这是工作台的独立账号，初次使用需先完成账号设置。</p></form>
@@ -62,7 +70,7 @@ const lists={
 };
 const empty=()=>Object.fromEntries(Object.keys(lists).map(k=>[k,[]]));
 let data=empty();
-let tab='daily',edit=null,week='';
+let tab='life',edit=null,week='';
 const expandedRecords=new Set();
 let topicOnlyUnpublished=false;
 const by=id=>document.getElementById(id);
@@ -215,7 +223,7 @@ function renderFinance(root){
 function renderLife(root){
  const box=el('section','','life');root.append(box)
  box.append(el('h2','人生总览'))
- if(!cloudReady){box.append(el('p','登录后查看个人目标和记录。'));return}
+ if(typeof cloudReady==='undefined'||!cloudReady){box.append(el('p','登录后查看个人目标和记录。'));return}
  const w=CreatorWorkflow.weeklySummary(data), month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date()).slice(0,7)
  const model=structuredClone(data.lifeBoard||{areas:{},weeks:{},months:{}})
  const days=model.weeks[w.from]??=[], period=model.months[month]??={}
@@ -345,8 +353,102 @@ function renderLife(root){
  for(const k of metrics)field(inputGrid,period,k,k,'未记录','number')
  const targets=model.targets??={}
  for(const k of metrics.slice(0,3))field(inputGrid,targets,k,'月目标 · '+k,'选填','number').min=0
+ const cards=el('div','','homeCards'),panel=el('div','','homePanel')
+ const hints=el('small','点击卡片展开详情 · 手机记录以最近一次同步为准')
+ form.replaceChildren(cards,hints,panel,sync)
+ const sections={},labels=['今日任务','本周计划','财务概况','健康数据','时间分配','长期目标','异常提醒','复盘入口']
+ const tiles=labels.map((name,i)=>{
+   const b=action('',()=>show(i)),n=el('strong'),hint=el('small'),area=el('div')
+   b.append(el('b',name),n,hint);cards.append(b);sections[i]=area
+   b.setAttribute('aria-expanded','false');area.hidden=true;panel.append(area)
+   return (x,y)=>{n.textContent=x;hint.textContent=y}
+ })
+ let active=-1
+ function show(i){
+   active=active===i?-1:i
+   Array.from(cards.children).forEach((b,k)=>{b.setAttribute('aria-expanded',String(active===k));sections[k].hidden=k!==active})
+   panel.hidden=active<0
+   if(active>=0&&panel.getBoundingClientRect().top>innerHeight-150)panel.scrollIntoView({block:'start'})
+ }
+ panel.hidden=true
+ sections[0].append(todayBox)
+ const completed=el('div');sections[0].append(completed)
+ const weekly=el('div');sections[1].append(el('h3',w.from+' 至 '+w.to),source,weekly)
+ const fin=el('div');sections[2].append(fin,action('进入财富管理',()=>by('tabs').children[2].click()))
+ const health=sections[3];health.append(el('h3','本月健康记录'),el('small','睡眠和运动取自月度填写。步数、孕周和用药尚未连接苹果健康。'))
+ const time=sections[4];time.append(el('h3','今天的日历安排'),el('small','按北京时间拆分跨天日程，排除全天日程。总时长去重，各分类可能重叠。'))
+ sections[5].append(strip,grid,detail)
+ sections[6].append(alertBox)
+ const history=sections[7];history.append(review,el('h3','复盘记录'))
+ const shortcuts=el('div','','lifeRow')
+ for(const name of ['每日复盘','周复盘','月复盘']){
+  const a=el('a',name);a.href='shortcuts://run-shortcut?name='+encodeURIComponent(name);shortcuts.append(a)
+ }
+ history.prepend(shortcuts,el('small','在安装同名快捷指令的苹果设备上点击运行。'))
+ const reviews=apple.filter(x=>x.kind==='日程'&&/复盘/.test(x.title)).sort((a,b)=>b.start-a.start)
+ const localDate=t=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(t))
+ for(const r of reviews)appleRow(history,{...r,title:localDate(r.start)+' · '+r.title})
+ for(const [key,v] of Object.entries(model.months).sort().reverse())if(key!==month&&v.review)block(key+' 月复盘',history).append(el('p',v.review))
+ history.append(el('small','显示已同步的复盘日程和已保存的月度总结。日程正文可在苹果日历查看。'))
+ const start=Date.parse(today+'T00:00:00+08:00'),end=start+86400000
+ const events=apple.filter(x=>x.kind==='日程'&&!x.allDay&&x.start<end&&x.end>start).sort((a,b)=>a.start-b.start)
+ function duration(list){
+   let last=start,total=0
+   for(const e of list){const to=Math.min(end,e.end);total+=Math.max(0,to-Math.max(last,e.start));last=Math.max(last,to)}
+   return Math.round(total/60000)
+ }
+ const mins=duration(events)
+ for(const group of new Set(events.map(x=>x.group))){
+   const list=events.filter(x=>x.group===group),val=duration(list),bar=el('progress')
+   bar.max=Math.max(1,mins);bar.value=val
+   const d=block(group+' · '+val+' 分钟',time);d.before(bar)
+   for(const e of list)d.append(el('p',e.title+' · '+duration([e])+' 分钟'))
+ }
+ if(!events.length)time.append(el('p','尚无今日计时日程，请检查手机同步日期。'))
+ const finance=data.financeDesk||{},bills=finance.bills||[],plans=finance.plans||[],fm=finance.months?.[month]||{}
+ const has=v=>v!=null&&v!=='',money=v=>has(v)?Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元':'待补充'
+ const sum=(list,key='amount')=>list.reduce((a,b)=>a+Math.round(100*Number(b[key]||0)),0)/100
+ const paid=plans.filter(p=>p.received?.startsWith(month)&&has(p.actual))
+ const monthBills=bills.filter(b=>b.date.startsWith(month)),personal=monthBills.filter(b=>['消耗品／服务','留存物品'].includes(b.kind))
+ const risks=[],pending=bills.filter(b=>b.kind==='待报销垫付')
+ if(pending.length)risks.push('历史账单标记待报销 '+money(sum(pending))+'，请核对回款')
+ const unknown=plans.filter(p=>has(p.actual)&&!p.received)
+ if(unknown.length)risks.push('收益 '+money(sum(unknown,'actual'))+' 缺到账日，未计入本月')
+ const budgetLines=[]
+ for(const [k,name] of [['fixed','固定支出'],['daily','日常生活']]){
+  const rest=monthBills.length&&has(fm[k])?Math.round((fm[k]-sum(personal.filter(b=>b.budget===name)))*100)/100:null
+  const line=name+(rest<0?'超出 '+money(-rest):'剩余 '+money(rest))
+  budgetLines.push(line);if(rest<0)risks.push(line)
+ }
+ if(personal.some(b=>!b.budget))risks.push('有个人消费尚未归入预算')
+ function homeRefresh(){
+  const items=all(),week=items.filter(x=>x.week===w.from),now=items.filter(x=>x.t.date===today)
+  const donePhone=apple.filter(x=>x.kind==='提醒'&&x.completed===today)
+  completed.replaceChildren();donePhone.forEach(x=>appleRow(completed,{...x,title:'已完成 · '+x.title}))
+  tiles[0](count.textContent.split('　').pop(),'工作台完成 '+now.filter(x=>x.t.done).length+' · 手机完成 '+donePhone.length)
+  weekly.replaceChildren();week.forEach(x=>task(weekly,x,x.t.date!==today))
+  for(const t of w.pending)weekly.append(el('p',(t.date||'待安排')+' · '+t.title))
+  const work=model.areas['事业工作'].next
+  if(work)weekly.prepend(el('p',work))
+  tiles[1]('剩余 '+week.filter(x=>!x.t.done).length+' 项行动','待发布 '+w.pending.length+' · 待跟进 '+w.customers.length)
+  const passive=has(period[metrics[1]])?period[metrics[1]]:paid.length?sum(paid,'actual'):null
+  const asset=has(fm.deposit)&&has(fm.invest)?Number(fm.deposit)+Number(fm.invest):period[metrics[3]]
+  tiles[2](money(passive),'本月被动收入 · 目标 '+money(targets[metrics[1]]))
+  fin.replaceChildren(el('h3',month+' 财务概况'),...['金融资产 '+money(asset),'主动收入 '+money(period[metrics[0]]),'被动收入 '+money(passive),'其中已登记到账收益 '+(paid.length?money(sum(paid,'actual')):'暂无记录'),...budgetLines].map(v=>el('p',v)),el('small','被动收入优先显示手填月度总额，未填时显示已登记的到账收益。'))
+  const sleep='平均睡眠 '+(has(period[metrics[5]])?period[metrics[5]]+' 小时':'待补充'),exercise='运动 '+(has(period[metrics[6]])?period[metrics[6]]+' 次':'待补充')
+  tiles[3](sleep,exercise)
+  health.replaceChildren(health.children[0],health.children[1],el('p',sleep+' · '+exercise),el('p','今日步数、孕周、用药 · 暂无同步数据'),el('p',model.areas['身心健康'].next||''))
+  tiles[4](events.length?mins+' 分钟':'暂无日程','今日日历覆盖 · '+events.length+' 个时段')
+  tiles[5](names.filter(n=>has(model.areas[n].pct)).length+' / 7 已填进度','已设目标 '+names.filter(n=>model.areas[n].goal).length+' 项')
+  const late=items.filter(x=>x.t.date&&x.t.date<today&&!x.t.done).length+overduePhone.length
+  const blank=alertBox.lastElementChild.textContent.startsWith('暂无已记录')
+  if(blank&&risks.length)alertBox.lastElementChild.remove()
+  risks.forEach(x=>alertBox.append(el('p',x)))
+  tiles[6](late+' 项逾期任务',risks.length+' 条财务提示'+(period.issues?' · 有月度跟进':'')+(alertBox.querySelector('button')?' · 查看详情':''))
+  tiles[7](reviews.length+' 条复盘日程',period.review?'本月已写总结':'本月总结待填写')
+ }
  function refresh(){
- drawDay()
+ drawDay();homeRefresh()
  strip.textContent='目标进度 · 七大板块'
  stats.replaceChildren()
  for(const k of metrics){

@@ -49,6 +49,14 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .homeCards strong{font-size:20px}.homeCards small{font-weight:400;margin-top:auto}.homeCards button:nth-child(7){color:#914719;background:#fff7eb}
 .homePanel{margin:16px 0;scroll-margin:20px}.homePanel [hidden],.homePanel[hidden]{display:none!important}
 @media(max-width:980px){.homeCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.homeCards button{padding:11px}.homeCards strong{font-size:16px}}
+ .areaNav,.areaChart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.life .areaNav button,.life .areaChart button{min-width:0;white-space:normal;padding:11px 5px;background:#f5f9f7;color:#204c3d;border:1px solid #d6e6df;font-size:15px}
+.areaNav span{margin-right:6px}.life .areaNav button[aria-pressed=true]{background:#185844;color:white}
+.life .areaNav button:hover,.life .areaChart button:hover{border-color:#347965}
+.life .areaChart button{display:grid;text-align:left;padding:12px;gap:6px}.areaChart span{font-size:13px;color:#456857}
+.life .scope{background:#eef6f3;border-radius:14px;padding:16px}.scope button{margin:4px}.scope details{margin-top:12px}
+.life .oneArea{grid-template-columns:1fr}.life [hidden]{display:none!important}
+@media(max-width:680px){.areaNav,.areaChart{grid-template-columns:repeat(2,minmax(0,1fr))}.life .areaNav button{font-size:14px;padding:8px 3px}}
 </style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
@@ -344,8 +352,8 @@ function renderLife(root){
  const redraw=[]
  for(const name of names){
  const item=model.areas[name]??={},d=el('details'),s=el('summary'),title=el('b',name),value=el('span'),bar=el('progress'),brief=el('div')
- bar.max=100;s.append(title,value,bar,brief);d.append(s);grid.append(d);if(name==='事业工作')d.append(source)
- field(d,item,'goal','总目标');field(d,item,'steps','拆分','','area').rows=6;field(d,item,'next','下一步行动');field(d,item,'review','回顾')
+ bar.max=100;s.append(title,value,bar,brief);d.append(s);grid.append(d);
+ field(d,item,'goal','总目标');field(d,item,'steps','拆分','','area').rows=6;field(d,item,'next','执行 · 下一步行动');field(d,item,'review','回顾')
  const idx={'事业工作':0,'财富管理':1,'身心健康':6}[name]
  const setting=(model.resultSettings??={})[name]??={}
  const lineResult=el('p');s.after(lineResult)
@@ -391,7 +399,7 @@ function renderLife(root){
    active=active===i?-1:i
    Array.from(cards.children).forEach((b,k)=>{b.setAttribute('aria-expanded',String(active===k));sections[k].hidden=k!==active})
    panel.hidden=active<0
-   if(active>=0&&panel.getBoundingClientRect().top>innerHeight-150)panel.scrollIntoView({block:'start'})
+   if(!window.lifeSection&&active>=0&&panel.getBoundingClientRect().top>innerHeight-150)panel.scrollIntoView({block:'start'})
  }
  panel.hidden=true
  sections[0].append(todayBox)
@@ -473,8 +481,66 @@ function renderLife(root){
   tiles[6](late+' 项逾期任务',risks.length+' 条财务提示'+(period.issues?' · 有月度跟进':'')+(alertBox.querySelector('button')?' · 查看详情':''))
   tiles[7](reviews.length+' 条复盘日程',period.review?'本月已写总结':'本月总结待填写')
  }
+ const nav=el('nav','','areaNav'),head=el('div','','lifeRow'),scope=el('div','','scope')
+ nav.setAttribute('aria-label','七大板块')
+ const groups=[
+ ['事业工作','💼','项目、时间、内容、客户、数据、收益','平台搭建与内容生产',1],
+ ['身心健康','♡','睡眠、身体数据、运动、孕期、用药、饮食、护理、情绪、健康档案','按当前阶段安排健康计划',3],
+ ['财富管理','¥','收入、消费、资产、被动收入、报销、财务自由进度、大额支出、复盘','查看本月财务',2],
+ ['家庭生活','⌂','夫妻关系、育儿、家务、物资、出行、健康、资产维护、亲友、独处','查看家庭时间',4],
+ ['学习成长','📚','收集、计划、笔记、实践、输出、复习、知识检索、学习复盘','查看学习时间',4],
+ ['人生记录','✎','日记、时间、复盘、高光与低谷、自我认知、愿望、家庭成长、照片与足迹、大事记','打开复盘记录',7],
+ ['重要日期','◷','纪念日、健康、财务、家庭事务、工作、旅行、节日、里程碑','检查异常与逾期',6]]
+ const sheets=Array.from(grid.children)
+ const chart=el('div','','areaChart')
+ function renderChart(){
+  chart.replaceChildren()
+  for(const [name] of groups){
+   const s=sheets[names.indexOf(name)].firstElementChild
+   const b=action('',()=>goArea(name)),v=s.querySelector('span').textContent
+   b.append(el('b',name),el('span',v))
+   const prog=s.querySelector('progress')
+   if(!prog.hidden)b.append(prog.cloneNode(true))
+   chart.append(b)
+  }
+ }
+ function goArea(name){
+  const index=groups.findIndex(x=>x[0]===name)
+  window.lifeSection=index<0?'':name
+  Array.from(nav.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index+1)))
+  cards.hidden=hints.hidden=index>=0
+  scope.hidden=index<0;scope.replaceChildren()
+  sheets.forEach((d,i)=>{d.hidden=index>=0&&names[i]!==name;d.open=index>=0&&names[i]===name})
+  grid.classList.toggle('oneArea',index>=0)
+  strip.hidden=chart.hidden=index>=0
+  detail.open=false
+  if(index<0){active=-1;panel.hidden=true;for(const b of cards.children)b.setAttribute('aria-expanded','false');return}
+  const [title,icon,modules,description,card]=groups[index]
+  scope.append(el('small',index<2?'重点推进':'日常维持'),el('h3',title),el('p','管理范围 · '+modules))
+  if(index===0)scope.append(el('b',description),el('p','检查账号和独立站能否正常使用，按素材、选题、制作、发布、数据复盘推进。'),action('打开每日工作台',openDailyDesk))
+  if(index===1)scope.append(el('p',description+'。睡眠和运动采用月度记录，尚未连接苹果健康。'))
+  if(index===2)scope.append(action('查看账单与36期产品',()=>by('tabs').children[2].click()))
+  if(index===3||index===4){
+   const list=events.filter(x=>x.group===name)
+   scope.append(el('p',list.length?'今日日历覆盖 '+duration(list)+' 分钟':'暂无今日分类日程'))
+  }
+  const jump=action(['本周计划','健康数据','财务概况','时间分配','时间分配','复盘入口','异常提醒'][index]+' ›',()=>{goArea('');show(card)})
+  scope.append(jump)
+  const linked=apple.filter(x=>x.kind==='提醒'&&!x.done&&x.group===name)
+  const todo=block('手机未完成提醒 · '+linked.length+' 项',scope)
+  linked.forEach(x=>appleRow(todo,{...x,title:(x.date||'未定日期')+' · '+x.title}))
+  if(!linked.length)todo.append(el('small','最近的同步记录中暂无匹配项'))
+  active=-1;show(5)
+ }
+ nav.append(action('总览',()=>goArea('')))
+ for(const [name,icon] of groups){
+  const b=action('',()=>goArea(name)),a=el('span',icon)
+  a.setAttribute('aria-hidden','true');b.append(a,document.createTextNode(name));nav.append(b)
+ }
+ head.append(el('b','七大板块'),el('small','本阶段重点 · 事业工作 / 身心健康'))
+ form.prepend(head,nav,scope);strip.after(chart)
  function refresh(){
- drawDay();homeRefresh()
+ drawDay();homeRefresh();renderChart()
  strip.textContent='本月成果达成率 · 实际值 ÷ 月目标'
  stats.replaceChildren()
  for(const k of metrics){
@@ -486,6 +552,7 @@ function renderLife(root){
 
  }
  refresh()
+ goArea(window.lifeSection||"")
 }
 
 function render(){

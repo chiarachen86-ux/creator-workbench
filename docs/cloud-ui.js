@@ -1,6 +1,6 @@
 'use strict';
 const cloud=new CreatorCloudStore(window.CREATOR_DESK_CONFIG);
-let cloudUser=null,cloudVersion=0,cloudBusy=false,cloudReady=false,dirty=false,unsavedPayload=null;
+let cloudUser=null,cloudVersion=0,cloudBusy=false,cloudChecking=false,cloudReady=false,dirty=false,unsavedPayload=null;
 const cloudPanel=document.getElementById('cloud-panel');
 const workspace=document.getElementById('workspace');
 function status(message){document.getElementById('cloud-status').textContent=message;}
@@ -38,20 +38,27 @@ async function saveCloud(next){
   finally{setBusy(false);}
 }
 async function loadCloud({manual=false,initial=false}={}){
-  if(cloudBusy||!cloudUser)return;
+  if(cloudBusy||cloudChecking||!cloudUser)return;
   if(!initial&&(dirty||edit||unsavedPayload)){
     if(!manual)return;
     if(!confirm('读取云端会关闭当前编辑。若有未同步副本，请先下载备份；副本仍会保留在本机。继续？'))return;
   }
-  setBusy(true);
+  const background=!manual&&!initial;
+  if(background)cloudChecking=true;else setBusy(true);
   try{
     const row=await cloud.load();
     if(row&&!validBackup(row.payload))throw new Error('云端记录格式不正确，未替换当前数据。');
+    if(background){
+      // Checking must never rebuild the page or advance the version used by saves.
+      // The reader may have an expanded product, scroll position or active filter.
+      if(!cloudBusy&&!dirty&&!edit&&!unsavedPayload&&(row?.version||0)>cloudVersion)status('云端有新数据，点击「读取最新云端数据」更新；当前阅读内容保持不变。');
+      return;
+    }
     data=row?{...empty(),...row.payload}:empty();cloudVersion=row?.version||0;cloudReady=true;dirty=false;edit=null;workflowSeed=null;render();
     status(row?'已读取云端 · 版本 '+cloudVersion:'云端工作台为空，可导入旧版备份开始迁移。');
     if(unsavedPayload)status('已读取云端。此设备仍有未同步副本，可下载备份后逐项核对。');
-  }catch(error){showError(error);}
-  finally{setBusy(false);}
+  }catch(error){if(!background||!cloudBusy&&!dirty)showError(error);}
+  finally{if(background)cloudChecking=false;else setBusy(false);}
 }
 async function enterWorkspace(){
   cloudUser=await cloud.user();cloudReady=false;data=empty();edit=null;render();

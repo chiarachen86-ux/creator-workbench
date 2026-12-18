@@ -39,6 +39,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .lifeAlert{margin-bottom:14px;overflow-wrap:anywhere}.lifeAlert h3{color:#815313}.lifeRow>input{flex:1;min-width:130px}.life form>details{margin:12px 0}.life details[hidden]{display:none}.life article button{white-space:normal;overflow-wrap:anywhere}.life textarea{width:100%;line-height:1.6}.life summary div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
 .daily-content{margin:18px 0 0;padding:18px;background:#f5faf7;scroll-margin:20px}.daily-content-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.daily-content-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.daily-content-grid>section{padding:14px;background:white;min-width:0}.daily-content-grid h4{margin:0 0 10px}.daily-content-grid p{font-size:13px;margin:8px 0}.daily-content-grid button{text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:13px;width:100%;margin:5px 0}.daily-content .daily-reminder{font-size:13px;margin:12px 0}.daily-content .actions{margin-top:10px}@media(max-width:680px){.daily-content-grid{grid-template-columns:1fr}.daily-content{padding:12px}}
+
+.finance-nav{margin-bottom:18px}.savings-board{margin-top:18px}.savings-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.savings-horizons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.savings-stats article,.savings-horizons article{margin:0 0 12px;background:#f5faf7;display:flex;flex-direction:column;gap:6px}.savings-board strong{font-size:23px;margin:0}.savings-board p{font-size:14px}.savings-horizons article p{margin:0}.savings-tentative{color:#80602b}.savings-note{padding:12px 14px;background:#fff8e9;border-radius:8px}.savings-board>details,.savings-periods>details{margin:12px 0}.savings-periods{margin:20px 0;padding:16px}.savings-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 22px;margin:20px 0}.savings-fields div{min-width:0}.savings-fields dt{font-size:12px;color:#60796f}.savings-fields dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:15px}.savings-board summary{line-height:1.6}.savings-board .data-table td{white-space:nowrap}@media(max-width:800px){.savings-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.savings-stats{grid-template-columns:1fr}}@media(max-width:600px){.savings-horizons{grid-template-columns:1fr}.savings-periods{padding:12px}.savings-board strong{font-size:21px}}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -75,6 +77,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
 <script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-daily-board-1"></script>
 <script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=20261218-asset-trash-1"></script>
+<script src="savings-data.js?v=20261218-1"></script><script src="savings-ui.js?v=20261218-1"></script>
 <script>
 'use strict';
 const lists={
@@ -126,9 +129,11 @@ function renderFinance(root){
  if(!cloudReady)return
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
  let model=structuredClone(data.financeDesk),month=window.financeMonth||today.slice(0,7)
+ const view=window.financeView||'savings',nav=el('div','','actions finance-nav')
+ for(const [key,title] of [['daily','日常收支'],['savings','36期存款看板']])nav.append(action(title,()=>{if(dirty&&!confirm('放弃尚未保存的修改？'))return;dirty=false;window.financeView=key;render();},view===key?'active':''))
  const box=el('section','','life'),bar=el('div','','lifeRow'),msg=el('span','','lifeMsg'),form=el(dashboardOnly?'div':'form'),body=el('div')
  form.onsubmit=e=>e.preventDefault()
- root.append(box);box.append(el('h2','财富管理'),bar,msg,form);form.append(body)
+ root.append(box);box.append(el('h2','财富管理'),nav,bar,msg,form);form.append(body)
  function changed(){dirty=true;msg.textContent='有修改待保存'}
  const save=action('保存财务',async()=>{
   if(!model||!form.reportValidity())return
@@ -149,6 +154,7 @@ function renderFinance(root){
   }catch{msg.textContent='请选择有效的财务备份 JSON 文件'}}
   box.insertBefore(file,form);return
  }
+ if(view==='savings'&&dashboardOnly){bar.remove();msg.remove();form.remove();renderSavingsBoard(box,model,today);return}
  draw()
  function draw(){
   body.replaceChildren()
@@ -180,6 +186,7 @@ function renderFinance(root){
    if(b.raw)details(d,'原始账单').append(el('p',Object.entries(b.raw).map(([k,v])=>(model.headers[k]||k)+' '+(k==='A'?new Date((+v-25569)*86400000).toISOString().slice(0,10):v)).join(' · ')))
    remove(d,model.bills,b)
   }
+  if(view==='daily'){body.prepend(el('p','这里只核算日常账户的收支和预算。36期专属银行卡的本金、产品和收益在独立看板查看。','muted'));update();return}
   body.append(el('h3','36 期存款与理财'),review)
   const plans=details(body,'全部产品 · '+model.plans.length+' 条')
   plans.append(el('p','原表日期可能是合同到期日或计划取出日，核实后分别填写。仅按实际到账日统计收益。'),action('新增产品',()=>addRow(model.plans,{title:'',kind:'定存',fresh:true})))
@@ -215,7 +222,7 @@ function renderFinance(root){
    function card(parent,l,v){const c=el('article');c.append(el('small',l),el('strong',money(v)));parent.append(c);return c}
    const has=v=>v!=null&&v!==''
    card(stats,'实际收入',m.income);card(stats,'已记录个人消费',rows.length?expense:null);card(stats,'收入减个人消费',has(m.income)&&rows.length?m.income-expense:null)
-   card(stats,'已核对金融资产',has(m.deposit)&&has(m.invest)?+m.deposit+ +m.invest:null)
+   card(stats,'日常账户登记资产',has(m.deposit)&&has(m.invest)?+m.deposit+ +m.invest:null)
    for(const [l,k] of [['固定支出','fixed'],['日常生活','daily']]){
     const n=sum(personal.filter(b=>b.budget===l)),c=card(budget,l,rows.length?n:null)
     if(has(m[k])&&rows.length){const diff=Math.round((m[k]-n)*100)/100,prog=el('progress');prog.max=Math.max(1,+m[k]);prog.value=n;c.append(prog,el('small','预算 '+money(m[k])+' · '+(diff<0?'超出 ':'剩余 ')+money(Math.abs(diff))))}
@@ -384,7 +391,7 @@ function renderLife(root){
   bar.hidden=!ready;bar.value=Math.max(0,Math.min(100,ratio||0))
   value.textContent=ready?fmt(ratio)+'%':!label||!(+goal>0)?'待设目标':'待填写'
   brief.textContent=label?label+' · '+(has(actual)?fmt(actual):'待记录')+' / '+(+goal>0?fmt(goal):'未设定'):'待选成果指标'
-  lineResult.textContent=(ready?(+actual>=goal?'本月已达标':'距本月目标还差 '+fmt(goal-actual)):'仅按实际成果计算')+(idx===1?(has(period[label])?' · 使用月度总额':' · 仅统计有到账日的本月收益'):'')
+  lineResult.textContent=(ready?(+actual>=goal?'本月已达标':'距本月目标还差 '+fmt(goal-actual)):'仅按实际成果计算')+(idx===1?' · 36期专属账户收益另列':'')
   return ready
  })
 
@@ -445,15 +452,12 @@ function renderLife(root){
    for(const e of list)d.append(el('p',e.title+' · '+duration([e])+' 分钟'))
  }
  if(!events.length)time.append(el('p','尚无今日计时日程，请检查手机同步日期。'))
- const finance=data.financeDesk||{},bills=finance.bills||[],plans=finance.plans||[],fm=finance.months?.[month]||{}
+ const finance=data.financeDesk||{},bills=finance.bills||[],fm=finance.months?.[month]||{}
  const has=v=>v!=null&&v!=='',money=v=>has(v)?Number(v).toLocaleString('zh-CN',{maximumFractionDigits:2})+' 元':'待补充'
  const sum=(list,key='amount')=>list.reduce((a,b)=>a+Math.round(100*Number(b[key]||0)),0)/100
- const paid=plans.filter(p=>p.received?.startsWith(month)&&has(p.actual))
  const monthBills=bills.filter(b=>b.date.startsWith(month)),personal=monthBills.filter(b=>['消耗品／服务','留存物品'].includes(b.kind))
  const risks=[],pending=bills.filter(b=>b.kind==='待报销垫付')
  if(pending.length)risks.push('历史账单标记待报销 '+money(sum(pending))+'，请核对回款')
- const unknown=plans.filter(p=>has(p.actual)&&!p.received)
- if(unknown.length)risks.push('收益 '+money(sum(unknown,'actual'))+' 缺到账日，未计入本月')
  const budgetLines=[]
  for(const [k,name] of [['fixed','固定支出'],['daily','日常生活']]){
   const rest=monthBills.length&&has(fm[k])?Math.round((fm[k]-sum(personal.filter(b=>b.budget===name)))*100)/100:null
@@ -461,7 +465,7 @@ function renderLife(root){
   budgetLines.push(line);if(rest<0)risks.push(line)
  }
  if(personal.some(b=>!b.budget))risks.push('有个人消费尚未归入预算')
- const passiveValue=()=>has(period[metrics[1]])?period[metrics[1]]:paid.length?sum(paid,'actual'):null
+ const passiveValue=()=>has(period[metrics[1]])?period[metrics[1]]:null
  function homeRefresh(){
   const items=all(),week=items.filter(x=>x.week===w.from),now=items.filter(x=>x.t.date===today)
   const donePhone=apple.filter(x=>x.kind==='提醒'&&x.completed===today)
@@ -475,7 +479,7 @@ function renderLife(root){
   const passive=passiveValue()
   const asset=has(fm.deposit)&&has(fm.invest)?Number(fm.deposit)+Number(fm.invest):period[metrics[3]]
   tiles[2](money(passive),'本月被动收入 · 目标 '+money(targets[metrics[1]]))
-  fin.replaceChildren(el('h3',month+' 财务概况'),...['金融资产 '+money(asset),'主动收入 '+money(period[metrics[0]]),'被动收入 '+money(passive),'其中已登记到账收益 '+(paid.length?money(sum(paid,'actual')):'暂无记录'),...budgetLines].map(v=>el('p',v)),el('small','被动收入优先显示手填月度总额，未填时显示已登记的到账收益。'))
+  fin.replaceChildren(el('h3',month+' 财务概况'),...['日常账户登记资产 '+money(asset),'主动收入 '+money(period[metrics[0]]),'被动收入 '+money(passive),...budgetLines].map(v=>el('p',v)),el('small','这里只显示月度登记收入；36期专属银行卡的本金和收益在独立看板查看。'))
   const sleep='平均睡眠 '+(has(period[metrics[5]])?period[metrics[5]]+' 小时':'待补充'),exercise='运动 '+(has(period[metrics[6]])?period[metrics[6]]+' 次':'待补充')
   tiles[3](sleep,exercise)
   health.replaceChildren(health.children[0],health.children[1],el('p',sleep+' · '+exercise),el('p','今日步数、孕周、用药 · 暂无同步数据'),el('p',model.areas['身心健康'].next||''))

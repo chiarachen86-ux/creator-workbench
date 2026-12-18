@@ -2,31 +2,52 @@
 function renderSavingsBoard(root,model,today){
  const s=CreatorSavings.summary(model.plans,today),box=el('div','','savings-board');root.append(box);
  const money=c=>c===null?'待确认':(c/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元';
- const intro=el('p','这笔钱放在专属银行卡，和日常开支分开看。本金不算收益；在聊天中告诉我每期收益，我来更新和分析。','muted');box.append(el('h3','36期存款看板'),intro);
+ const pct=v=>v===null?'待确认':v.toLocaleString('zh-CN',{maximumFractionDigits:4})+'%';
+ box.append(el('h3','36期存款看板'),el('p','专属银行卡单独核算，本金不算收益。每期实际收益和收益率可以直接填写，也可以在聊天中告诉我。','muted'));
  const stats=el('div','','savings-stats');box.append(stats);
  function card(parent,label,value,note){const a=el('article');a.append(el('small',label),el('strong',value));if(note)a.append(el('small',note));parent.append(a);return a;}
- card(stats,'当前登记',s.active.length+' 期','另有历史记录 '+s.history.length+' 条');card(stats,'36期登记本金',money(s.principal),'登记金额合计，不代表银行卡实时余额'+(s.principalMissing?'；'+s.principalMissing+' 期金额待确认':''));card(stats,'已确认到账收益',money(s.paid),'只统计填写了实际收益和到账日的记录');
+ card(stats,'当前登记',s.active.length+' 期','另有历史记录 '+s.history.length+' 条');card(stats,'36期登记本金',money(s.principal),'登记金额合计，不代表银行卡实时余额');card(stats,'已录实际收益',money(s.recordedActual),'汇总已填写的实际收益，不含本金');
  const horizons=el('div','','savings-horizons');box.append(horizons);
- for(const [title,f] of [['未来12个月',s.first],['一年后，再往后12个月',s.second]]){
-  const a=card(horizons,title,money(f.confirmed),'按已确认日期预计的利息');a.append(el('p',f.from+' 之后至 '+f.to));
-  a.append(el('p','原表排期参考：'+money(f.tentative),'savings-tentative'));
-  a.append(el('small','折合月均：'+money(f.confirmed===null?null:Math.round(f.confirmed/12))+'；原表参考月均：'+money(f.tentative===null?null:Math.round(f.tentative/12))));
+ for(const [title,f] of [['未来12个月预计收益',s.first],['一年后，再往后12个月预计收益',s.second]]){
+  const value=f.confirmed===null&&f.tentative===null?null:(f.confirmed||0)+(f.tentative||0);
+  const a=card(horizons,title,money(value),'按计划取出日估算');a.append(el('p',f.from+' 之后至 '+f.to),el('small','折合月均：'+money(value===null?null:Math.round(value/12))));
  }
- box.append(el('p','目前 '+s.unverifiedDates+' 期仅有原表日期，'+s.missingForecast+' 期缺少日期或预期收益；'+s.undatedActual+' 条实际收益尚缺到账日。暂估部分单列，缺少的部分不按 0 计算。','savings-note'));
- const outlook=el('details');outlook.append(el('summary','逐月预计收益 · 未来24个月'));box.append(outlook);
- const scroll=el('div','','table-scroll'),table=el('table','','data-table'),thead=el('thead'),tr=el('tr');for(const t of ['阶段','预计到账区间（起日不含）','按确认日期预计利息','原表日期暂估利息'])tr.append(el('th',t));thead.append(tr);table.append(thead);const tbody=el('tbody');table.append(tbody);scroll.append(table);outlook.append(scroll);
- for(const m of s.months){const r=el('tr');for(const t of [m.index<=12?'未来第 '+m.index+' 月':'一年后第 '+(m.index-12)+' 月',m.from+' — '+m.to,money(m.confirmed),money(m.tentative)])r.append(el('td',t));tbody.append(r);}
+ if(s.missingForecast)box.append(el('p',s.missingForecast+' 期缺少计划取出日或预计收益，尚未计入估算。','savings-note'));
  const list=el('section','','savings-periods');list.append(el('h3','每期详情'));box.append(list);
+ const expanded=window.savingsExpanded||(window.savingsExpanded=new Set());
  function product(parent,r){
-  const d=el('details'),label=(r.closed?'历史记录':'第 '+r.period+' 期')+' · '+r.p.title+' · '+money(r.amount);d.append(el('summary',label));parent.append(d);const g=el('dl','','savings-fields');d.append(g);
-  const entries=[['登记本金',money(r.amount)],['购入日期',r.bought||'待确认'],['合同到期日',CreatorSavings.day(r.p.due)||'待确认'],['计划取出日',CreatorSavings.day(r.p.plan)||'待确认'],['原表日期',CreatorSavings.day(r.p.original)?r.p.original+'（性质待核）':'未提供'],['预期利息（整期）',money(r.expected)],['实际收益',money(r.actual)],['实际到账日',r.received||'待确认'],['实际收益率',r.returnPct===null?'待确认':r.returnPct.toFixed(2)+'%'],['实际收益折算年化',r.annualPct===null?'待确认':r.annualPct.toFixed(2)+'%']];
-  for(const [k,v] of entries){const row=el('div');row.append(el('dt',k),el('dd',v));g.append(row);}
-  if(r.expected!==null&&r.actual!==null)d.append(el('p','实际收益较预期 '+money(r.actual-r.expected)+'。','muted'));
-  if(r.actual===null)d.append(el('p','本期实际收益尚未记录，到账后再对照预期分析。','muted'));
-  if(r.actual!==null&&!r.received)d.append(el('p','已记录收益金额，到账日待确认；暂不计入已到账合计。','muted'));
+  const period=r.closed?'历史记录':'第 '+r.period+' 期',date=r.date||'日期待确认';
+  const d=el('details');d.dataset.savingsIndex=String(r.index);d.open=expanded.has(r.index);d.ontoggle=()=>{if(d.open)expanded.add(r.index);else expanded.delete(r.index);};
+  d.append(el('summary',period+' · '+date+' · '+r.p.title+' · '+money(r.amount)));parent.append(d);
+  const g=el('dl','','savings-fields');d.append(g);
+  // Read in order: investment and timing, then expected results, then actual results.
+  for(const [k,v] of [['登记本金',money(r.amount)],['购入日期',r.bought||'待确认'],['计划取出日',date],['周期',r.cycleDays===null?'待确认':r.cycleDays.toLocaleString('zh-CN')+' 天'],['预计收益',money(r.expected)],['预计年收益率',pct(r.expectedAnnualPct)]]){const row=el('div');row.append(el('dt',k),el('dd',v));g.append(row);}
+  const phase=!r.date?'排期待确认':r.date<=today?'已到计划取出日':r.date<=s.year?'计入未来12个月预计收益':r.date<=s.nextYear?'计入一年后的12个月预计收益':'计划取出月份：'+r.date.slice(0,7);
+  d.append(el('p',phase,'savings-phase'));
+  const editor=el('div','','savings-return-editor'),inputs=el('div','','savings-return-inputs'),values={};editor.append(inputs);d.append(editor);
+  const message=el('span');
+  for(const [key,title,unit] of [['actual','实际收益','元'],['actualRate','实际收益率','%']]){
+   const label=el('label',title+'（'+unit+'）'),input=el('input');input.type='number';input.step='any';input.value=r.p[key]??'';input.placeholder='未提供可留空';input.dataset.dashboardInput='savings-return';input.setAttribute('aria-label',period+' '+title);input.oninput=()=>{dirty=true;message.textContent='待保存';};label.append(input);inputs.append(label);values[key]=input;
+  }
+  const save=action('保存本期收益',async()=>{
+   if(Object.values(values).some(i=>!i.reportValidity()))return;
+   try{
+    const next=CreatorSavings.updateReturns(data,r.index,r.p,{actual:values.actual.value,actualRate:values.actualRate.value}),y=window.scrollY;expanded.add(r.index);
+    if(await saveCloud(next)){render();const saved=by('main').querySelector('[data-savings-index="'+r.index+'"] .savings-save-row span');if(saved)saved.textContent='已保存';requestAnimationFrame(()=>window.scrollTo(0,y));}
+    else message.textContent='尚未同步，请查看上方提示';
+   }catch(error){message.textContent=error.message;}
+  },'primary');save.dataset.dashboardAction='savings-return';save.setAttribute('aria-label',period+' 保存收益');
+  const row=el('div','','savings-save-row');row.append(save,message);editor.append(row);
+  if(r.expected!==null&&r.actual!==null)d.append(el('p','实际收益较预计 '+money(r.actual-r.expected)+'。','muted'));
   if(r.p.notes)d.append(el('p',r.p.notes,'content-note'));
  }
  for(const r of s.active)product(list,r);
  if(s.history.length){const past=el('details');past.append(el('summary','历史到期记录 · '+s.history.length+' 条'));box.append(past);for(const r of s.history)product(past,r);}
- const rule=el('details');rule.append(el('summary','计算说明'),el('p','期次按现有未结束记录的登记顺序展示，不代表新增存款。两个12个月区间首日不含、末日包含；预期利息按计划取出日、合同到期日、原表日期的顺序排期，原表日期单独暂估。月均只是该区间利息除以12，不代表每月一定到账。'),el('p','本金、到期收回的本金和再次续存不算被动收益。没有假设未来新增本金、续存利率或复利；缺数据不补零，预估仅覆盖目前已登记的安排。实际收益折算年化采用实际到账日减购入日，按365天简单折算。'));box.append(rule);
+ const rule=el('details');rule.append(el('summary','计算说明'),el('p','计划取出日统一使用已登记的计划、到期日期；旧记录中的日期继续兼容。预计收益按计划取出日归入对应区间，两个12个月区间不重复。每期日期与收益排期已合并在详情中。'),el('p','预计年收益率优先使用原表登记值，未登记时按预计收益、本金和周期作简单年化估算。实际收益率按你填写的百分比保存，不自动换算或覆盖。月均只是区间收益除以12，不代表每月一定到账；不假设新增本金、续存利率或复利。'));box.append(rule);
+}
+function renderSavingsImport(root){
+ const area=el('details');area.append(el('summary','维护：合并36期更新'));root.append(area);
+ const label=el('label','36期更新文件'),file=el('input');file.type='file';file.accept='.json';file.setAttribute('aria-label','36期更新文件');label.append(file);const message=el('p');area.append(label,message);let next=null;
+ const save=action('保存36期更新',async()=>{if(!next)return;if(await saveCloud(CreatorSavings.applyUpdate(data,next)))render();});save.disabled=true;area.append(save);
+ file.onchange=async()=>{try{const patch=JSON.parse(await file.files[0].text());const preview=CreatorSavings.applyUpdate(data,patch);next=patch;save.disabled=false;message.textContent='已核对 '+preview.financeDesk.plans.length+' 条记录；仅更新36期产品，其他云端数据保持。';}catch(error){next=null;save.disabled=true;message.textContent=error.message;}};
 }

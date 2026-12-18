@@ -26,10 +26,9 @@ function renderBoardReminders(root){
  const savings=card('36期存款核对','');
  if(data.financeDesk?.plans){
   const info=CreatorSavings.summary(data.financeDesk.plans,today),end=new Date(today+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+30);
-  const due=info.active.filter(r=>r.date&&r.date<=end.toISOString().slice(0,10)&&(r.actual===null||!r.received));
+  const due=info.active.filter(r=>r.date&&r.date<=end.toISOString().slice(0,10)&&r.actual===null);
   savings.append(el('p',due.length?'近期或已过排期 '+due.length+' 期，核对日期与收益':'未来30天暂无已登记的待核对排期'));
-  for(const r of due.slice(0,3))savings.append(el('p','第 '+r.period+' 期 · '+r.date+(r.dateSource==='original'?'（原表日期待核）':'')+' · '+r.p.title));
-  if(info.undatedActual)savings.append(el('p',info.undatedActual+' 条已记收益待确认到账日'));
+  for(const r of due.slice(0,3))savings.append(el('p','第 '+r.period+' 期 · '+r.date+' · '+r.p.title));
  }else savings.append(el('p','尚未登记存款计划'));
  savings.append(action('查看36期存款',()=>{window.financeView='savings';openFinanceDesk();}));
 }
@@ -55,12 +54,13 @@ function applyDashboardView(){
  for(const box of root.querySelectorAll('.batch-tools,.promotion-editor,.qa-inline-editor'))box.remove();
  if(tab==='customers')root.querySelector('.grid > section:first-child')?.remove();
  for(const button of root.querySelectorAll('button')){
-  if(button.dataset.dashboardAction==='content-trash')continue;
+  if(['content-trash','savings-return'].includes(button.dataset.dashboardAction))continue;
   if(/新增|添加|编辑|保存|删除|移除|登记|录入|恢复|制作内容|建选题|生成制作任务|管理平台|设置账号|更新本月数据|添加行动|放到今天|^发布$|合并.*同步备份|复制整理任务|复制更新任务|准备更新任务|取消编辑/.test(button.textContent)||/publication-tag|topic-state-button/.test(button.className)){
    if(button.classList.contains('publication-tag')||button.classList.contains('topic-state-button')){const span=el('span',button.textContent,button.className);span.dataset.platform=button.dataset.platform||'';button.replaceWith(span);}else button.remove();
   }
  }
  for(const input of root.querySelectorAll('input,select,textarea')){
+  if(input.dataset.dashboardInput==='savings-return')continue;
   const aria=input.getAttribute('aria-label')||'';
   if(input.type==='search'||input.type==='month'||/筛选|排序|行数|记录范围|条形图|按周|选择一周/.test(aria))continue;
   if(input.type==='file'){input.remove();continue;}

@@ -42,6 +42,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 
 .finance-nav{margin-bottom:18px}.savings-board{margin-top:18px}.savings-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.savings-horizons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.savings-stats article,.savings-horizons article{margin:0 0 12px;background:#f5faf7;display:flex;flex-direction:column;gap:6px}.savings-board strong{font-size:23px;margin:0}.savings-board p{font-size:14px}.savings-horizons article p{margin:0}.savings-tentative{color:#80602b}.savings-note{padding:12px 14px;background:#fff8e9;border-radius:8px}.savings-board>details,.savings-periods>details{margin:12px 0}.savings-periods{margin:20px 0;padding:16px}.savings-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 22px;margin:20px 0}.savings-fields div{min-width:0}.savings-fields dt{font-size:12px;color:#60796f}.savings-fields dd{margin:6px 0 0;overflow-wrap:anywhere;font-size:15px}.savings-board summary{line-height:1.6}.savings-board .data-table td{white-space:nowrap}@media(max-width:800px){.savings-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.savings-stats{grid-template-columns:1fr}}@media(max-width:600px){.savings-horizons{grid-template-columns:1fr}.savings-periods{padding:12px}.savings-board strong{font-size:21px}}
 .board-reminders{margin:18px 0;padding:18px;background:#fffaf0;border-color:#ebdec4}.board-reminders>h3{margin:0 0 6px}.board-reminders>p{font-size:13px}.board-reminders .daily-content-grid{margin-bottom:0}.board-reminders .daily-content-grid>section{background:#fff}.board-reminders small{display:block}
+.savings-return-editor{margin:16px 0 0;border-top:1px solid #d5e3dd;padding-top:14px}.savings-return-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.savings-return-inputs label{font-size:13px;margin:0}.savings-return-inputs input{min-width:0;width:100%;font-size:16px}.savings-save-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}.savings-save-row span{font-size:13px}.savings-phase{font-size:13px;color:#557668;margin:10px 0}.savings-return-editor button{font-size:13px}@media(max-width:550px){.savings-return-inputs{grid-template-columns:1fr}}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -78,7 +79,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
 <script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-daily-board-1"></script>
 <script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=20261218-asset-trash-1"></script>
-<script src="savings-data.js?v=20261218-1"></script><script src="savings-ui.js?v=20261218-1"></script>
+<script src="savings-data.js?v=20261218-fields-2"></script><script src="savings-ui.js?v=20261218-fields-2"></script>
 <script>
 'use strict';
 const lists={
@@ -155,6 +156,7 @@ function renderFinance(root){
   }catch{msg.textContent='请选择有效的财务备份 JSON 文件'}}
   box.insertBefore(file,form);return
  }
+ if(view==='savings'&&!dashboardOnly)renderSavingsImport(box);
  if(view==='savings'&&dashboardOnly){bar.remove();msg.remove();form.remove();renderSavingsBoard(box,model,today);return}
  draw()
  function draw(){
@@ -749,7 +751,7 @@ function render(){
  root.append(el('p','数据保存到当前账号的云端工作台。Mac 和 Windows 请使用同一账号登录；仍可随时导出备份。','muted'));
 }
 </script>
-<script src="dashboard-ui.js?v=20261218-board-reminders-1"></script>
+<script src="dashboard-ui.js?v=20261218-savings-fields-2"></script>
 <script src="cloud-ui.js?v=20261218-stable-reading-1"></script>
 </html>
 

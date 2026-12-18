@@ -24,3 +24,22 @@ test('dashboard calculation preserves records and uses registration order withou
  const rows=[{kind:'已到期',amount:'99'},{title:'first',original:'2028-01-01',expected:'8'},{title:'second',original:'2027-01-01',expected:'5'}],before=JSON.stringify(rows);
  const s=S.summary(rows,'2026-12-18');assert.equal(JSON.stringify(rows),before);assert.deepEqual(s.active.map(r=>r.period),[1,2]);assert.equal(s.active[0].p.title,'first');assert.equal(s.first.tentative,500);assert.equal(s.second.tentative,800);
 });
+test('cycle and expected annual yield prefer source inputs and preserve zero',()=>{
+ const s=S.summary([{amount:'2000',expected:'117',bought:'2023-12-25',original:'2026-12-25',sourceCycleDays:'1096',sourceExpectedRate:'0.0195',actualRate:'0'},{amount:'1000',expected:'10',cycleDays:'365'}],'2026-12-18');
+ assert.equal(s.active[0].date,'2026-12-25');assert.equal(s.active[0].cycleDays,1096);assert.equal(s.active[0].expectedAnnualPct,1.95);assert.equal(s.active[0].actualPct,0);assert.equal(s.active[1].expectedAnnualPct,1);
+});
+test('saving an actual return edits only the selected record and keeps negative returns, zero, dates and notes',()=>{
+ const p={title:'a',actual:'',notes:'keep',received:'2026-01-01',due:'2027-01-01'},other={title:'b'};const data={financeDesk:{plans:[p,other],bills:[{note:'keep bill'}]},posts:[{id:'post'}]};
+ const next=S.updateReturns(data,0,p,{actual:'-10',actualRate:'0'});
+ assert.equal(next.financeDesk.plans[0].actual,'-10');assert.equal(next.financeDesk.plans[0].actualRate,'0');assert.equal(next.financeDesk.plans[0].notes,'keep');assert.equal(next.financeDesk.plans[0].received,p.received);assert.equal(next.financeDesk.plans[1],other);assert.equal(next.posts,data.posts);assert.equal(next.financeDesk.bills,data.financeDesk.bills);assert.equal(p.actual,'');
+ assert.throws(()=>S.updateReturns(next,0,p,{actual:'2',actualRate:'1'}),/记录已变化/);
+ assert.throws(()=>S.updateReturns(data,0,p,{actual:'invalid',actualRate:''}),/有效数字/);
+});
+test('scoped savings update rejects stale baselines, altered notes and removed periods while preserving all other cloud records',()=>{
+ const p={title:'a',amount:'1000',notes:'keep'},data={financeDesk:{plans:[p],bills:[{note:'keep'}],months:{a:1}},assets:[{id:'new'}]};
+ const patch={kind:'savings-update-1',beforePlans:[p],afterPlans:[{...p,plan:'2027-01-01',expected:'0',cycleDays:'365',expectedRate:'0'}]};const next=S.applyUpdate(data,patch);
+ assert.equal(next.assets,data.assets);assert.equal(next.financeDesk.bills,data.financeDesk.bills);assert.equal(next.financeDesk.months,data.financeDesk.months);assert.equal(next.financeDesk.plans[0].expected,'0');
+ assert.throws(()=>S.applyUpdate(next,patch),/基线不同/);
+ assert.throws(()=>S.applyUpdate(data,{...patch,afterPlans:[{...patch.afterPlans[0],notes:'changed'}]}),/字段变化/);
+ assert.throws(()=>S.applyUpdate(data,{...patch,afterPlans:[]}),/增删期次/);
+});

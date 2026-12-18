@@ -37,6 +37,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .weekly-summary{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0;padding:18px;background:#f5faf7;border:1px solid #d5e3dd;border-radius:12px}.weekly-summary p{flex-basis:100%;font-size:13px;margin:0}.weekly-count{flex:1;min-width:180px;font-size:20px;font-weight:600;padding:22px 14px;background:#fff}
 .life{min-width:0;color:#153e33}.lifeRow,.lifeTask{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;margin:12px 0}.lifeMsg{margin-left:auto;font-size:13px}.lifeStrip{background:#153f32;color:white;padding:16px;border-radius:12px}.lifeGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:15px 0}.lifeMetrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr))}.life article,.life details{padding:16px;border:1px solid #d4e5dd;background:#f6faf8;border-radius:12px;min-width:0;overflow-wrap:anywhere}.life strong{display:block;font-size:24px;margin:8px 0}.life summary{cursor:pointer}.life summary span{float:right;color:#247359}.life summary div,.life small{color:#567368;font-size:13px;margin-top:8px}.life progress{width:100%;height:10px;accent-color:#237659}.lifeAlert{padding:12px;background:#fff6e4;color:#785013;border-radius:8px}.life label{display:block;margin:10px 0}.lifeTask input{width:20px}.lifeTask span{flex:1;overflow-wrap:anywhere}.lifeTask input:checked+span{text-decoration:line-through;color:#638074}.lifeTask button{padding:4px 8px}.life article>input{margin:10px 0}.life h3{margin:8px 0}
 .lifeAlert{margin-bottom:14px;overflow-wrap:anywhere}.lifeAlert h3{color:#815313}.lifeRow>input{flex:1;min-width:130px}.life form>details{margin:12px 0}.life details[hidden]{display:none}.life article button{white-space:normal;overflow-wrap:anywhere}.life textarea{width:100%;line-height:1.6}.life summary div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+.daily-content{margin:18px 0 0;padding:18px;background:#f5faf7;scroll-margin:20px}.daily-content-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.daily-content-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:12px 0}.daily-content-grid>section{padding:14px;background:white;min-width:0}.daily-content-grid h4{margin:0 0 10px}.daily-content-grid p{font-size:13px;margin:8px 0}.daily-content-grid button{text-align:left;white-space:normal;overflow-wrap:anywhere;font-size:13px;width:100%;margin:5px 0}.daily-content .daily-reminder{font-size:13px;margin:12px 0}.daily-content .actions{margin-top:10px}@media(max-width:680px){.daily-content-grid{grid-template-columns:1fr}.daily-content{padding:12px}}
 </style>
 <style>
 .views-bars-scroll{overflow-x:auto;padding-top:24px}.views-bars-chart{display:grid;grid-template-columns:70px 1fr;padding-top:12px}.views-y-axis{height:240px;position:relative;color:#46675e;font-size:12px;font-variant-numeric:tabular-nums}.views-y-axis span{position:absolute;right:12px;transform:translateY(50%)}.views-bars-plot{display:flex;background:linear-gradient(to top,#d5e3dd 1px,transparent 1px) 0 0/100% 60px;position:relative;background-repeat:repeat-y;background-size:100% 60px;background-clip:content-box;padding-bottom:74px;border-left:1px solid #bdcfc5}.views-bar-column{flex:1;min-width:150px;position:relative}.views-bar-stage{height:240px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #bdcfc5}.views-bar{position:relative;width:48px;background:#22775e;border-radius:6px 6px 0 0}.views-bar-value{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding-bottom:6px;font-weight:600;color:#185845;font-variant-numeric:tabular-nums}.views-bar-label{position:absolute;top:250px;left:8px;right:8px;text-align:center;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.views-bar-label strong,.views-bar-label span{display:block}.views-bar-label span{color:#46675e;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -71,7 +73,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
-<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-review-1"></script>
+<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-daily-board-1"></script>
 <script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=20261218-asset-trash-1"></script>
 <script>
 'use strict';
@@ -85,7 +87,7 @@ const lists={
 };
 const empty=()=>Object.fromEntries(Object.keys(lists).map(k=>[k,[]]));
 let data=empty();
-let tab='life',edit=null,week='';
+let tab='daily',edit=null,week='';
 const expandedRecords=new Set();
 let topicOnlyUnpublished=false;
 const by=id=>document.getElementById(id);
@@ -237,7 +239,7 @@ function renderFinance(root){
 
 function renderLife(root){
  const box=el('section','','life');root.append(box)
- box.append(el('h2','人生总览'))
+ box.append(el('h2','每日看板'))
  if(typeof cloudReady==='undefined'||!cloudReady){box.append(el('p','登录后查看个人目标和记录。'));return}
  const w=CreatorWorkflow.weeklySummary(data), month=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date()).slice(0,7)
  const model=structuredClone(data.lifeBoard||{areas:{},weeks:{},months:{}})
@@ -246,7 +248,7 @@ function renderLife(root){
  const metrics=['主动收入（元）','被动收入（元）','储蓄（元）','资产（元）','日均工作（小时）','平均睡眠（小时）','运动（次）']
  const line=el('div','','lifeRow'), save=action('保存总览',async()=>{
  if(!form.reportValidity())return;insert()
- if(await persist({...data,lifeBoard:model})&&tab==='life'){render();by('main').querySelector('.lifeMsg').textContent='已同步到工作台账号'}
+ if(await persist({...data,lifeBoard:model})&&['daily','life'].includes(tab)){render();by('main').querySelector('.lifeMsg').textContent='已同步到工作台账号'}
  },'primary'), msg=el('span','','lifeMsg')
  line.append(el('b',month+'  /  月度概况'),msg,save);box.append(line)
  const form=el(dashboardOnly?'div':'form');form.style.display='block';form.onsubmit=e=>e.preventDefault();box.append(form)
@@ -273,7 +275,7 @@ function renderLife(root){
  const strip=el('h3')
  const review=el('div'),stats=el('div','','lifeGrid lifeMetrics')
  const source=el('div','','lifeRow')
- source.append(el('span','本周待发布 '+w.pending.length+' 篇 · 已发布 '+w.published.length+' 篇 · 待跟进 '+w.customers.length+' 位'),action('打开每日工作台',openDailyDesk))
+ source.append(el('span','本周待发布 '+w.pending.length+' 篇 · 已发布 '+w.published.length+' 篇 · 待跟进 '+w.customers.length+' 位'))
  const all=()=>Object.entries(model.weeks).flatMap(([week,list])=>list.map(t=>({week,list,t})))
  function changed(){dirty=true;msg.textContent='有修改待保存';refresh()}
  function task(parent,{list,t},promote=false){
@@ -412,7 +414,7 @@ function renderLife(root){
  sections[0].append(todayBox)
  const completed=el('div');sections[0].append(completed)
  const weekly=el('div');sections[1].append(el('h3',w.from+' 至 '+w.to),source,weekly)
- const fin=el('div');sections[2].append(fin,action('进入财富管理',()=>by('tabs').children[2].click()))
+ const fin=el('div');sections[2].append(fin,action('进入财富管理',()=>openFinanceDesk()))
  const health=sections[3];health.append(el('h3','本月健康记录'),el('small','睡眠和运动取自月度填写。步数、孕周和用药尚未连接苹果健康。'))
  const time=sections[4];time.append(el('h3','今天的日历安排'),el('small','按北京时间拆分跨天日程，排除全天日程。总时长去重，各分类可能重叠。'))
  sections[5].append(strip,grid,detail)
@@ -524,9 +526,9 @@ function renderLife(root){
   if(index<0){active=-1;panel.hidden=true;for(const b of cards.children)b.setAttribute('aria-expanded','false');return}
   const [title,icon,modules,description,card]=groups[index]
   scope.append(el('small',index<2?'重点推进':'日常维持'),el('h3',title),el('p','管理范围 · '+modules))
-  if(index===0)scope.append(el('b',description),el('p','检查账号和独立站能否正常使用，按素材、选题、制作、发布、数据复盘推进。'),action('打开每日工作台',openDailyDesk))
+  if(index===0)scope.append(el('b',description),el('p','检查账号和独立站能否正常使用，按素材、选题、制作、发布、数据复盘推进。'),action('查看内容与客户',()=>{goArea('');by('main').querySelector('.daily-content')?.scrollIntoView({block:'start'})}))
   if(index===1)scope.append(el('p',description+'。睡眠和运动采用月度记录，尚未连接苹果健康。'))
-  if(index===2)scope.append(action('查看账单与36期产品',()=>by('tabs').children[2].click()))
+  if(index===2)scope.append(action('查看账单与36期产品',()=>openFinanceDesk()))
   if(index===3||index===4){
    const list=events.filter(x=>x.group===name)
    scope.append(el('p',list.length?'今日日历覆盖 '+duration(list)+' 分钟':'暂无今日分类日程'))
@@ -600,13 +602,17 @@ function renderLife(root){
  goArea(window.lifeSection||"")
 }
 
+function openFinanceDesk(){
+ if(tab==='finance'||dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='finance';render();
+}
+
 function render(){
- by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>!['metrics','assets','topics','drafts'].includes(k)).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
- by('tabs').children[0].after(action('人生总览',()=>{if(tab==='life')return;if(dirty&&!confirm('放弃尚未保存的编辑？'))return;dirty=false;edit=null;workflowSeed=null;tab='life';render()},tab==='life'?'active':''))
- by('tabs').children[1].after(action('财富管理',()=>{if(tab==='finance'||dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='finance';render()},tab==='finance'?'active':''))
- by('tabs').children[2].after(action('内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()},['content','assets','topics','drafts'].includes(tab)?'active':''));
+ if(tab==='life')tab='daily';
+ by('tabs').replaceChildren(action('每日看板',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>!['metrics','assets','topics','drafts'].includes(k)).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
+ by('tabs').children[0].after(action('财富管理',openFinanceDesk,tab==='finance'?'active':''))
+ by('tabs').children[1].after(action('内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()},['content','assets','topics','drafts'].includes(tab)?'active':''));
  by('tabs').append(action('Q&A',()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;edit=null;workflowSeed=null;tab='qa';render();},tab==='qa'?'active':''));
- const root=by('main');root.replaceChildren();if(tab==='finance'){renderFinance(root);return}if(tab==='life'){renderLife(root);return}if(tab==='qa'){renderInlineQa(root);return;}if(tab==='content'){renderContentHub(root);return;}if(tab==='daily'){if(dashboardOnly)renderDailyDashboard(root);else renderDailyPage(root);return;}renderDailyEntry(root);
+ const root=by('main');root.replaceChildren();if(tab==='finance'){renderFinance(root);return}if(tab==='qa'){renderInlineQa(root);return;}if(tab==='content'){renderContentHub(root);return;}if(tab==='daily'){renderDailyBoard(root);return;}renderDailyEntry(root);
  if(['assets','topics','drafts'].includes(tab))root.append(action('← 返回内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()}));
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
@@ -738,7 +744,7 @@ function render(){
  root.append(el('p','数据保存到当前账号的云端工作台。Mac 和 Windows 请使用同一账号登录；仍可随时导出备份。','muted'));
 }
 </script>
-<script src="dashboard-ui.js?v=20261218-asset-trash-1"></script>
+<script src="dashboard-ui.js?v=20261218-daily-board-1"></script>
 <script src="cloud-ui.js?v=20261218-review-1"></script>
 </html>
 

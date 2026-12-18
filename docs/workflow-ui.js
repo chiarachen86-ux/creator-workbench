@@ -184,15 +184,15 @@ function dailyDue(){
   return !last||last<CreatorWorkflow.weeklySummary(data).from;
 }
 function renderDailyEntry(root){
-  if(dailyDue()){const bar=el('div','','daily-entry');bar.append(el('span','每日工作台：待补录上周发布帖子的最新数据','muted'));root.append(bar);}
+  if(dailyDue()){const bar=el('div','','daily-entry');bar.append(el('span','每日看板：待补录上周发布帖子的最新数据','muted'));root.append(bar);}
 }
 function openDailyDesk(){
-  if(dirty&&!confirm('有尚未保存的编辑，是否放弃并打开每日工作台？'))return;
-  dirty=false;edit=null;workflowSeed=null;tab='daily';render();
+  if(dirty&&!confirm('有尚未保存的编辑，是否放弃并打开每日看板？'))return;
+  dirty=false;edit=null;workflowSeed=null;window.lifeSection='';tab='daily';render();
 }
 function renderDailyPage(root){
   const dialog=el('section','','daily-page');root.append(dialog);
-  dialog.append(el('h2','每日工作台'),action('管理平台与账号',()=>{if(dirty&&!confirm('放弃本次未保存的数据？'))return;dirty=false;openAccountManager();}));
+  dialog.append(el('h2','每日看板'),action('管理平台与账号',()=>{if(dirty&&!confirm('放弃本次未保存的数据？'))return;dirty=false;openAccountManager();}));
   dialog.dataset.dirty='';
   const weekly=CreatorWorkflow.weeklySummary(data),summary=el('div','','weekly-summary');
   summary.append(el('p','本周 '+weekly.from+' 至 '+weekly.to,'muted'));

@@ -2,10 +2,24 @@
 // This selects a presentation mode, never an authorization role. Both modes use
 // the same authenticated account, RLS and version-checked cloud save.
 const dashboardOnly=new URLSearchParams(location.search).get('manage')!=='1';
+function renderDailyBoard(root){
+ renderLife(root);
+ const focus=root.querySelector('.workFocus');
+ if(!focus)return;
+ if(dashboardOnly)renderDailyDashboard(focus);
+ else{const extra=el('details');extra.append(el('summary','内容与客户管理'));renderDailyPage(extra);focus.append(extra);}
+}
 function renderDailyDashboard(root){
- const page=el('section');page.append(el('h2','每日工作台'),el('p','在聊天中告诉我新记录或发截图，我来更新；这里查看最新进展。','muted'));root.append(page);const w=CreatorWorkflow.weeklySummary(data);page.append(el('p','本周 '+w.from+' 至 '+w.to),el('p','待发布 '+w.pending.length+' 篇 · 已发布 '+w.published.length+' 篇 · 待跟进 '+w.customers.length+' 位'));
- for(const [title,rows] of [['本周待发布',w.pending],['本周已发布',w.published],['待跟进客户',w.customers]]){const section=el('section');section.append(el('h3',title));for(const row of rows)section.append(el('p',[row.title,row.platform,row.account,row.next].filter(Boolean).join(' · ')));if(!rows.length)section.append(el('p','暂无记录。','muted'));page.append(section);}
- const due=el('section');due.append(el('h3','帖子表现与私信'),action('查看全部帖子复盘',()=>{tab='posts';reviewVisible=true;render();}));page.append(due);
+ const page=el('section','','daily-content'),head=el('div','','daily-content-head'),w=CreatorWorkflow.weeklySummary(data);
+ head.append(el('h3','本周内容与客户'),el('small',w.from+' 至 '+w.to));page.append(head);root.append(page);
+ const grid=el('div','','daily-content-grid');page.append(grid);
+ for(const [title,rows,list] of [['待发布',w.pending,'topics'],['已发布',w.published,'posts'],['待跟进客户',w.customers,'customers']]){
+  const section=el('section');section.append(el('h4',title+' · '+rows.length+(list==='customers'?' 位':' 篇')));
+  for(const row of rows)section.append(action([row.title,row.platform,row.account,row.next].filter(Boolean).join(' · '),()=>dashboardRecord(list,row.id)));
+  if(!rows.length)section.append(el('p','暂无记录。','muted'));grid.append(section);
+ }
+ if(dailyDue())page.append(el('p','上周发文数据待更新，也记得检查客户跟进。把数据或截图发到聊天里，我来登记。','muted daily-reminder'));
+ const links=el('div','','actions');links.append(action('查看内容进度',()=>{tab='content';render();}),action('查看帖子复盘',()=>{tab='posts';reviewVisible=true;render();}),action('查看客户跟进',()=>{tab='customers';render();}));page.append(links);
 }
 function dashboardRecord(list,id){
  if(['posts','metrics'].includes(list)){const postId=list==='posts'?id:data.metrics.find(m=>m.id===id)?.posts;tab='posts';reviewVisible=true;render();const card=[...by('main').querySelectorAll('.review-card')].find(c=>c.dataset.postId===postId);if(card){card.open=true;card.scrollIntoView({block:'start'});}return;}

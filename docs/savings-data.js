@@ -19,6 +19,13 @@
   const paid=records.filter(r=>r.actual!==null&&r.received&&r.received<=asOf),undatedActual=records.filter(r=>r.actual!==null&&!r.received);
   return{asOf,year,nextYear,records,active,history,principal:known(active,'amount').length?sum(active,'amount'):null,principalMissing:active.filter(r=>r.amount===null).length,recordedActual:known(records,'actual').length?sum(records,'actual'):null,paid:paid.length?sum(paid,'actual'):null,undatedActual:undatedActual.length,missingForecast:active.filter(r=>!r.date||r.expected===null).length,unverifiedDates:active.filter(r=>r.dateSource==='original').length,first:forecast(asOf,year),second:forecast(year,nextYear),months};
  }
+ function maturedIncome(plans,asOf,month=''){
+  if(!day(asOf)||month&&!/^\d{4}-\d{2}$/.test(month))throw Error('统计日期或月份无效');
+  const entries=(plans||[]).map(p=>({p,value:cents(p.actual),date:day(p.plan)||day(p.due)||day(p.original)}));
+  const mature=entries.filter(r=>r.value!==null&&(r.date?r.date<=asOf:r.p.kind==='已到期'));
+  const eligible=month?mature.filter(r=>r.date.slice(0,7)===month):mature;
+  return{total:eligible.length?eligible.reduce((n,r)=>n+r.value,0):null,count:eligible.length,undated:mature.filter(r=>!r.date).length};
+ }
  function same(a,b){if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;const x=Object.keys(a),y=Object.keys(b);return x.length===y.length&&x.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));}
  function updateReturns(data,index,before,values){
   const plans=data.financeDesk?.plans;if(!plans||!same(plans[index],before))throw Error('本期记录已变化，请读取最新数据后再填写。');
@@ -38,5 +45,5 @@
   });
   return{...data,financeDesk:{...data.financeDesk,plans:patch.afterPlans.map(p=>({...p}))}};
  }
- const api={summary,day,monthAfter,updateReturns,applyUpdate};root.CreatorSavings=api;if(typeof module!=='undefined')module.exports=api;
+ const api={summary,day,monthAfter,maturedIncome,updateReturns,applyUpdate};root.CreatorSavings=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

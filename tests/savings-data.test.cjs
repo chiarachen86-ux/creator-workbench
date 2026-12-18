@@ -43,3 +43,24 @@ test('scoped savings update rejects stale baselines, altered notes and removed p
  assert.throws(()=>S.applyUpdate(data,{...patch,afterPlans:[{...patch.afterPlans[0],notes:'changed'}]}),/字段变化/);
  assert.throws(()=>S.applyUpdate(data,{...patch,afterPlans:[]}),/增删期次/);
 });
+test('actual income automatically accumulates each newly matured return, excluding principal, expected profit and future maturities',()=>{
+ const plans=[{kind:'已到期',plan:'2026-11-26',amount:'2500',actual:'2.6',expected:'5.2'},{kind:'定存',plan:'2026-12-25',amount:'2000',actual:'117',expected:'117'},{kind:'定存',plan:'2027-01-24',amount:'5000',actual:'352.5'}];
+ assert.equal(S.maturedIncome(plans,'2026-12-18').total,260);
+ assert.equal(S.maturedIncome(plans,'2026-12-25').total,11960);
+ assert.equal(S.maturedIncome(plans,'2027-01-24').total,47210);
+ assert.equal(S.maturedIncome(plans,'2027-01-24','2026-11').total,260);
+ assert.equal(S.maturedIncome(plans,'2027-01-24','2026-12').total,11700);
+ assert.equal(S.maturedIncome(plans,'2027-01-24','2027-01').total,35250);
+ assert.equal(S.maturedIncome(plans,'2026-12-18','2026-12').total,null);
+});
+test('matured income preserves zero, losses and unknowns with cent precision and no automatic principal credit',()=>{
+ const p=[{due:'2026-12-01',actual:'0',amount:'100000'},{original:'2026-12-02',actual:'-1.1'},{plan:'2026-12-03',actual:'0.1'},{plan:'2026-12-04',actual:'0.2'},{plan:'2026-12-05',actual:''},{plan:'2026-12-06',expected:'9999'}];
+ assert.deepEqual(S.maturedIncome(p,'2026-12-18'),{total:-80,count:4,undated:0});
+ assert.equal(S.maturedIncome([p[0]],'2026-12-18').total,0);
+});
+test('explicitly matured undated returns enter cumulative income but never acquire a guessed month or mutate source records',()=>{
+ const p=[{kind:'已到期',actual:'2.6'},{kind:'定存',actual:'100'}],before=JSON.stringify(p);
+ assert.deepEqual(S.maturedIncome(p,'2026-12-18'),{total:260,count:1,undated:1});
+ assert.equal(S.maturedIncome(p,'2026-12-18','2026-11').total,null);
+ assert.equal(JSON.stringify(p),before);
+});

@@ -6,11 +6,11 @@ function renderSavingsBoard(root,model,today){
  box.append(el('h3','36期存款看板'),el('p','专属银行卡单独核算，本金不算收益。每期实际收益和收益率可以直接填写，也可以在聊天中告诉我。','muted'));
  const stats=el('div','','savings-stats');box.append(stats);
  function card(parent,label,value,note){const a=el('article');a.append(el('small',label),el('strong',value));if(note)a.append(el('small',note));parent.append(a);return a;}
- card(stats,'当前登记',s.active.length+' 期','另有历史记录 '+s.history.length+' 条');card(stats,'36期登记本金',money(s.principal),'登记金额合计，不代表银行卡实时余额');const actualCard=card(stats,'已录实际收益',money(s.recordedActual),'汇总已填写的实际收益，不含本金');
+ card(stats,'36期登记本金',money(s.principal));const actualCard=card(stats,'实际收入',money(CreatorSavings.maturedIncome(model.plans,today).total));
  const horizons=el('div','','savings-horizons');box.append(horizons);
- for(const [title,f] of [['未来12个月预计收益',s.first],['一年后，再往后12个月预计收益',s.second]]){
+ for(const [title,f] of [['未来12个月预计收益',s.first]]){
   const value=f.confirmed===null&&f.tentative===null?null:(f.confirmed||0)+(f.tentative||0);
-  const a=card(horizons,title,money(value),'按计划取出日估算');a.append(el('p',f.from+' 之后至 '+f.to),el('small','折合月均：'+money(value===null?null:Math.round(value/12))));
+  const a=card(horizons,title,money(value));a.append(el('small','折合月均：'+money(value===null?null:Math.round(value/12))));
  }
  if(s.missingForecast)box.append(el('p',s.missingForecast+' 期缺少计划取出日或预计收益，尚未计入估算。','savings-note'));
  const list=el('section','','savings-periods');list.append(el('h3','每期详情'));box.append(list);
@@ -33,7 +33,7 @@ function renderSavingsBoard(root,model,today){
    if(Object.values(values).some(i=>!i.reportValidity()))return;
    try{
     const next=CreatorSavings.updateReturns(data,r.index,r.p,{actual:values.actual.value,actualRate:values.actualRate.value});
-    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.summary(data.financeDesk.plans,today).recordedActual);message.textContent='已保存';comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
+    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.maturedIncome(data.financeDesk.plans,today).total);message.textContent='已保存';comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
     else message.textContent='尚未同步，请查看上方提示';
    }catch(error){message.textContent=error.message;}
   },'primary');save.dataset.dashboardAction='savings-return';save.setAttribute('aria-label',period+' 保存收益');
@@ -43,7 +43,7 @@ function renderSavingsBoard(root,model,today){
  }
  for(const r of s.active)product(list,r);
  if(s.history.length){const past=el('details');past.append(el('summary','历史到期记录 · '+s.history.length+' 条'));box.append(past);for(const r of s.history)product(past,r);}
- const rule=el('details');rule.append(el('summary','计算说明'),el('p','计划取出日统一使用已登记的计划、到期日期；旧记录中的日期继续兼容。预计收益按计划取出日归入对应区间，两个12个月区间不重复。每期日期与收益排期已合并在详情中。'),el('p','预计年收益率优先使用原表登记值，未登记时按预计收益、本金和周期作简单年化估算。实际收益率按你填写的百分比保存，不自动换算或覆盖。月均只是区间收益除以12，不代表每月一定到账；不假设新增本金、续存利率或复利。'));box.append(rule);
+ const rule=el('details');rule.append(el('summary','计算说明'),el('p','实际收入自动累加已到计划取出日、且已填写实际收益的产品。已到期但没有日期的记录计入累计收益，无法按月归档；未填收益不按0处理。本金和预计收益不计入实际收入。'),el('p','计划取出日统一使用已登记的计划、到期日期；旧记录中的日期继续兼容。预计收益按计划取出日归入对应区间，两个12个月区间不重复。每期日期与收益排期已合并在详情中。'),el('p','预计年收益率优先使用原表登记值，未登记时按预计收益、本金和周期作简单年化估算。实际收益率按你填写的百分比保存，不自动换算或覆盖。月均只是区间收益除以12，不代表每月一定到账；不假设新增本金、续存利率或复利。'));box.append(rule);
 }
 function renderSavingsImport(root){
  const area=el('details');area.append(el('summary','维护：合并36期更新'));root.append(area);

@@ -3,15 +3,25 @@ function renderSavingsBoard(root,model,today){
  const s=CreatorSavings.summary(model.plans,today),box=el('div','','savings-board');root.append(box);
  const money=c=>c===null?'待确认':(c/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元';
  const pct=v=>v===null?'待确认':v.toLocaleString('zh-CN',{maximumFractionDigits:4})+'%';
- box.append(el('h3','36期存款看板'),el('p','专属银行卡单独核算，本金不算收益。每期实际收益和收益率可以直接填写，也可以在聊天中告诉我。','muted'));
+ box.append(el('h3','36期存款看板'));
  const stats=el('div','','savings-stats');box.append(stats);
  function card(parent,label,value,note){const a=el('article');a.append(el('small',label),el('strong',value));if(note)a.append(el('small',note));parent.append(a);return a;}
  card(stats,'36期登记本金',money(s.principal));const actualCard=card(stats,'实际收入',money(CreatorSavings.maturedIncome(model.plans,today).total));
- const horizons=el('div','','savings-horizons');box.append(horizons);
- for(const [title,f] of [['未来12个月预计收益',s.first]]){
-  const value=f.confirmed===null&&f.tentative===null?null:(f.confirmed||0)+(f.tentative||0);
-  const a=card(horizons,title,money(value));a.append(el('small','折合月均：'+money(value===null?null:Math.round(value/12))));
+ const f=s.first,value=f.confirmed===null&&f.tentative===null?null:(f.confirmed||0)+(f.tentative||0);
+ const outlook=card(stats,'未来12个月预计收益',money(value));outlook.append(el('small','月均 '+money(value===null?null:Math.round(value/12))));
+ const matured=el('section','','savings-matured');matured.append(el('h3','已到期收益'));const results=el('div');matured.append(results);box.append(matured);
+ function drawMatured(){
+  results.replaceChildren();const records=CreatorSavings.summary(data.financeDesk?.plans||model.plans,today).records.filter(r=>r.closed||r.date&&r.date<=today);
+  if(!records.length){results.append(el('p','暂无已到期记录。','muted'));return;}
+  const scroll=el('div','','table-scroll'),table=el('table','','data-table'),thead=el('thead'),head=el('tr');
+  for(const title of ['产品名称','实际收益（元）','周期（天）','实际收益率'])head.append(el('th',title));thead.append(head);table.append(thead);const tbody=el('tbody');table.append(tbody);
+  for(const r of records){
+   const row=el('tr'),name=el('td'),link=action(r.p.title,()=>{let detail=box.querySelector('[data-savings-index="'+r.index+'"]');for(let node=detail;node&&node!==box;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;detail?.scrollIntoView({block:'nearest'});},'savings-product-link');name.append(link);row.append(name);
+   for(const text of [r.actual===null?'—':(r.actual/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2}),r.cycleDays===null?'—':r.cycleDays.toLocaleString('zh-CN'),r.actualPct===null?'—':pct(r.actualPct)])row.append(el('td',text));tbody.append(row);
+  }
+  scroll.append(table);results.append(scroll);
  }
+ drawMatured();
  if(s.missingForecast)box.append(el('p',s.missingForecast+' 期缺少计划取出日或预计收益，尚未计入估算。','savings-note'));
  const list=el('section','','savings-periods');list.append(el('h3','每期详情'));box.append(list);
  const expanded=window.savingsExpanded||(window.savingsExpanded=new Set());
@@ -33,7 +43,7 @@ function renderSavingsBoard(root,model,today){
    if(Object.values(values).some(i=>!i.reportValidity()))return;
    try{
     const next=CreatorSavings.updateReturns(data,r.index,r.p,{actual:values.actual.value,actualRate:values.actualRate.value});
-    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.maturedIncome(data.financeDesk.plans,today).total);message.textContent='已保存';comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
+    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.maturedIncome(data.financeDesk.plans,today).total);message.textContent='已保存';drawMatured();comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
     else message.textContent='尚未同步，请查看上方提示';
    }catch(error){message.textContent=error.message;}
   },'primary');save.dataset.dashboardAction='savings-return';save.setAttribute('aria-label',period+' 保存收益');

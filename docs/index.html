@@ -572,6 +572,14 @@ function renderLife(root){
    if(done.length){const d=block('今天已完成 '+done.length+' 项',focus);done.forEach(x=>d.append(el('p','✓ '+x.title)))}
    const own=all().filter(({t})=>t.date===today&&!t.done&&/^事业工作[｜|]/.test(t.title))
    for(const {t} of own)focus.append(el('div','工作台 · '+t.title.slice(5),'workLine'))
+   const follow=w.customers.filter(c=>c.next&&c.next<=today)
+   if(follow.length){
+    const title=el('h3','工作台 · 待跟进客户 '+follow.length+' 位')
+    focus.append(title)
+    for(const c of follow)focus.append(el('div',(c.next<today?'逾期 '+c.next:'今天')+' · '+c.title,'workLine'))
+    focus.append(action('查看客户详情',()=>openWorkflow('customers')))
+   }
+   for(const t of w.pending.filter(x=>x.date===today))focus.append(el('div','今日选题 · '+t.title,'workLine'))
    const plan=model.areas['事业工作'].next
    if(plan)block('阶段计划 · 文字说明不计入待办',focus).append(el('p',plan))
    focus.append(el('small','按最近一次同步展示。日历时段已去重，不能确定实际工时。'))
@@ -603,6 +611,7 @@ function render(){
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
  const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);
+ if(tab==='customers'&&dashboardOnly){grid.className='customerView';input.remove()}
  if(isList){input.id='record-editor';input.className='editor-dialog';input.oncancel=event=>{if(dirty&&!confirm('关闭并放弃未保存的编辑？'))event.preventDefault();};input.onclose=()=>{dirty=false;edit=null;workflowSeed=null;};input.append(action('关闭',()=>{if(!dirty||confirm('关闭并放弃未保存的编辑？'))input.close();},'close-editor'));}
  const spec=lists[tab],storedRow=lookup(tab,edit),row=tab==='metrics'?CreatorList.unifiedMetric(storedRow||workflowSeed):storedRow||workflowSeed;
  input.append(el('h2',row?.id?'编辑记录':'新增'+(spec.single||{assets:'素材',topics:'选题',drafts:'稿件',posts:'发布记录'}[tab])));

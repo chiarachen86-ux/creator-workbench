@@ -6,8 +6,32 @@ function renderDailyBoard(root){
  renderLife(root);
  const focus=root.querySelector('.workFocus');
  if(!focus)return;
- if(dashboardOnly)renderDailyDashboard(focus);
+ if(dashboardOnly){renderBoardReminders(focus);renderDailyDashboard(focus);}
  else{const extra=el('details');extra.append(el('summary','内容与客户管理'));renderDailyPage(extra);focus.append(extra);}
+}
+function renderBoardReminders(root){
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date()),last=CreatorWorkflow.weekRange(today),week=CreatorWorkflow.weeklySummary(data,today);
+ const page=el('section','','board-reminders');page.append(el('h3','待办提醒'),el('p','提醒放在这里，打开看板时查看。需要更新的资料或截图发到聊天里即可。','muted'));root.append(page);
+ const grid=el('div','','daily-content-grid');page.append(grid);
+ const card=(title,text)=>{const c=el('section');c.append(el('h4',title),el('p',text));grid.append(c);return c;};
+ const posts=data.posts.filter(p=>{const date=p.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(p.publishedAt)):p.date;return (!p.status||p.status==='已发布')&&date>=last.from&&date<=last.to;});
+ const pending=posts.filter(p=>!data.metrics.some(m=>m.posts===p.id&&m.date>=week.from&&m.date<=today&&['views','likes','comments','saves','shares'].some(k=>m[k]!=null&&String(m[k]).trim()!=='')));
+ const metrics=card('上周发文数据',posts.length?(pending.length?'还有 '+pending.length+' 篇待更新':'上周 '+posts.length+' 篇已在本周更新数据'):'上周暂无登记发文');
+ metrics.append(el('small',last.from+' 至 '+last.to));
+ for(const p of pending.slice(0,3))metrics.append(el('p',p.title+' · '+[p.platform,p.account].filter(Boolean).join(' / ')));
+ metrics.append(action('查看上周帖子',()=>{const state=listStates.posts;Object.assign(state,{platform:'',account:'',search:'',history:false,dateFrom:last.from,dateTo:last.to,page:0});state.selected.clear();tab='posts';render();}));
+ const clients=card('客户跟进',week.customers.length?'有 '+week.customers.length+' 位客户待联系':'暂无到期客户跟进');
+ for(const c of week.customers.slice(0,3))clients.append(el('p',c.title+' · '+c.next));
+ clients.append(action('查看客户跟进',()=>{tab='customers';render();}));
+ const savings=card('36期存款核对','');
+ if(data.financeDesk?.plans){
+  const info=CreatorSavings.summary(data.financeDesk.plans,today),end=new Date(today+'T00:00:00Z');end.setUTCDate(end.getUTCDate()+30);
+  const due=info.active.filter(r=>r.date&&r.date<=end.toISOString().slice(0,10)&&(r.actual===null||!r.received));
+  savings.append(el('p',due.length?'近期或已过排期 '+due.length+' 期，核对日期与收益':'未来30天暂无已登记的待核对排期'));
+  for(const r of due.slice(0,3))savings.append(el('p','第 '+r.period+' 期 · '+r.date+(r.dateSource==='original'?'（原表日期待核）':'')+' · '+r.p.title));
+  if(info.undatedActual)savings.append(el('p',info.undatedActual+' 条已记收益待确认到账日'));
+ }else savings.append(el('p','尚未登记存款计划'));
+ savings.append(action('查看36期存款',()=>{window.financeView='savings';openFinanceDesk();}));
 }
 function renderDailyDashboard(root){
  const page=el('section','','daily-content'),head=el('div','','daily-content-head'),w=CreatorWorkflow.weeklySummary(data);
@@ -18,7 +42,6 @@ function renderDailyDashboard(root){
   for(const row of rows)section.append(action([row.title,row.platform,row.account,row.next].filter(Boolean).join(' · '),()=>dashboardRecord(list,row.id)));
   if(!rows.length)section.append(el('p','暂无记录。','muted'));grid.append(section);
  }
- if(dailyDue())page.append(el('p','上周发文数据待更新，也记得检查客户跟进。把数据或截图发到聊天里，我来登记。','muted daily-reminder'));
  const links=el('div','','actions');links.append(action('查看内容进度',()=>{tab='content';render();}),action('查看帖子复盘',()=>{tab='posts';reviewVisible=true;render();}),action('查看客户跟进',()=>{tab='customers';render();}));page.append(links);
 }
 function dashboardRecord(list,id){

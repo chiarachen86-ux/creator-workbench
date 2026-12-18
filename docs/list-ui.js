@@ -1,6 +1,7 @@
 'use strict';
 const listStates=Object.fromEntries(['metrics','posts'].map(name=>[name,{platform:'',account:'',search:'',history:false,sort:'published',direction:'desc',page:0,size:25,selected:new Set()}]));
 function showRecord(list,id=null,postId=null){
+  if(dashboardOnly){dashboardRecord('posts',postId||(list==='posts'?id:data.metrics.find(m=>m.id===id)?.posts));return;}
   openWorkflow(list,id,postId&&!id?CreatorWorkflow.seed(data,'posts',lookup('posts',postId),list):null);
 }
 function renderViewsBars(records,state){
@@ -54,10 +55,12 @@ function renderListTable(records){
     const mode=el('select');mode.setAttribute('aria-label','统计记录范围');mode.add(new Option('每篇最新数据','latest'));mode.add(new Option('全部历史记录','history'));mode.value=state.history?'history':'latest';mode.onchange=()=>{state.history=mode.value==='history';reset();};tools.append(mode);
   }
   tools.append(action('＋ 登记发布',()=>showRecord('posts'),'primary new-record'),action('＋ 录入数据',()=>showRecord('metrics')));
+  tools.append(action(reviewVisible?'收起帖子复盘':'展开帖子复盘',()=>{reviewVisible=!reviewVisible;render()}));
   records.append(tools);
   if(state.dateFrom||state.dateTo)records.append(action('发文范围：'+(state.dateFrom||'不限')+' 至 '+(state.dateTo||'不限')+' · 清除',()=>{state.dateFrom='';state.dateTo='';reset();}));
   if(!state.platform)renderViewsBars(records,state);
   const rows=CreatorList.selectRows(data,{...state,history:state.history});
+  if(reviewVisible&&!state.history)renderPostReviews(records,rows);
   const pages=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.min(state.page,pages-1);
   const pageRows=rows.slice(state.page*state.size,(state.page+1)*state.size);
   records.append(el('p','共 '+new Set(rows.map(row=>row.post.id)).size+' 篇内容 · '+rows.length+' 行'+(state.history?' · 按统计日期展开':' · 每篇显示最新一次统计'),'list-count'));

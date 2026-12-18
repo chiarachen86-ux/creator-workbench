@@ -1,0 +1,29 @@
+'use strict';
+function renderContentHub(root){
+ const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
+ const tools=el('div','','actions');for(const [k,title] of [['assets','素材库'],['topics','每周选题'],['drafts','内容制作']]){const link=el('a',title+' '+data[k].length);link.href='#content-'+k;tools.append(link);}page.append(tools);
+ const columns=el('div','','content-columns');page.append(columns);
+ for(const list of ['assets','topics','drafts']){
+  const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
+  let rows=data[list];if(list==='topics'){const filter=el('input');filter.type='date';filter.value=week;filter.setAttribute('aria-label','内容工作台选题按周筛选');filter.onchange=()=>{week=filter.value;render()};panel.append(filter);if(week){const d=new Date(week+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);const from=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+6);const to=d.toISOString().slice(0,10);rows=rows.filter(r=>r.date>=from&&r.date<=to);}rows=rows.slice().sort((a,b)=>Number(CreatorWorkflow.topicProgress(data,a).published)-Number(CreatorWorkflow.topicProgress(data,b).published));}
+  if(!rows.length)panel.append(el('p','暂无记录。','muted'));
+  for(const item of rows){const card=el('article'),details=el('details');card.dataset.recordId=item.id;details.append(el('summary',item.title));card.append(details);
+   if(list==='topics'){renderTopicLabels(card,item);card.append(action('编辑',()=>openWorkflow(list,item.id)));}if(list==='drafts')renderDraftLabels(card,item);
+   const assets=list==='assets'?[item]:list==='topics'?(item.assets||[]).map(id=>lookup('assets',id)).filter(Boolean):[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);}
+   for(const [name,label,type] of lists[list].fields){if(name==='title'||!item[name]?.length||type==='url')continue;details.append(el('div',label+'：'+labelValue(type,item[name]),type==='area'?'content-note':'meta'));}
+   renderWorkflow(details,list,item);details.append(action('编辑'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list,item.id)));
+   if(list==='topics')details.append(action('生成制作任务',()=>createBrief(item)));
+   details.append(action('删除',async()=>{const used=list==='assets'?data.topics.some(r=>r.assets?.includes(item.id)):list==='topics'?data.drafts.some(r=>r.topic===item.id):data.posts.some(r=>r.draft===item.id);if(used){alert('该记录已被引用，请先修改关联记录。');return;}if(confirm('删除「'+item.title+'」？')&&await persist({...data,[list]:data[list].filter(r=>r.id!==item.id)}))render();}));panel.append(card);
+  }
+ }
+}
+function renderInlineQa(root){
+ const section=el('section');root.append(section);section.append(el('h2','Q&A'),el('p',dashboardOnly?'根据各账号的客户对话积累问答。点击问题看回答，在聊天中告诉我需要补充或修改的内容。':'根据各账号的客户对话积累问答。点击问题看回答，也可以直接编辑。','muted'));
+ const search=el('input');search.type='search';search.setAttribute('aria-label','搜索Q&A');search.placeholder='搜索问题、回答或账号';const result=el('div');section.append(search,result);
+ function draw(){result.replaceChildren();const items=(data.qaItems||[]).filter(q=>[q.title,q.answer,q.account,q.status].join(' ').includes(search.value.trim()));for(const q of items){const card=el('details');card.append(el('summary',q.title),el('p',[q.account,q.status,q.updated].filter(Boolean).join(' · ')),el('pre',q.answer||'待确认'),action('编辑问答',()=>editInlineQa(section,q)));result.append(card);}if(!items.length)result.append(el('p','暂无问答。可新增问答，或整理账号对话后补充。'));}search.oninput=draw;draw();section.append(action('＋ 新增问答',()=>editInlineQa(section),'primary'));
+ const source=el('details');source.append(el('summary','整理对话并更新Q&A'));const prompt=el('textarea');prompt.readOnly=true;prompt.rows=7;prompt.setAttribute('aria-label','整理Q&A任务');prompt.value='请从已登录的小红书后台读取我指定账号和日期范围内可访问的客户对话，先核对账号。读取人生管理系统现有Q&A，按问题去重合并，保留人工修改，写回系统的Q&A页面。隐藏客户昵称与联系方式，不发送客户回复。对话中未答清或互相矛盾的内容列为待确认。向我说明实际读取的账号、日期和范围。';source.append(el('p','复制任务到Codex聊天，并补上账号与日期范围。'),prompt,action('复制整理任务',async()=>{try{await navigator.clipboard.writeText(prompt.value);}catch{prompt.focus();prompt.select();}}));if(!dashboardOnly)section.append(source);
+ if(data.qaSettings?.documentUrl){const old=el('details');old.append(el('summary','原文档备份'));const link=el('a','打开以前的Google文档');link.href=data.qaSettings.documentUrl;link.target='_blank';link.rel='noopener noreferrer';old.append(link);section.append(old);}
+}
+function editInlineQa(section,row={}){
+ section.querySelector('.qa-inline-editor')?.remove();const form=el('form','','qa-inline-editor review-form');form.append(el('h3',row.id?'编辑问答':'新增问答'));const fields={};for(const [k,label,type] of [['title','问题','text'],['answer','回答与依据','textarea'],['account','所属平台与账号','text'],['status','确认状态','text']])fields[k]=reviewInput(form,label,type,row[k]||'');fields.title.required=true;const save=el('button','保存问答','primary');save.type='submit';form.append(save,action('取消',()=>{if(dirty&&!confirm('放弃未保存的问答？'))return;dirty=false;form.remove();}));form.onsubmit=async e=>{e.preventDefault();const q={...row,...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()])),id:row.id||crypto.randomUUID(),updated:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())};const items=row.id?(data.qaItems||[]).map(i=>i.id===row.id?q:i):[q,...(data.qaItems||[])];if(await persist({...data,qaItems:items}))render();};section.append(form);form.scrollIntoView({block:'nearest'});
+}

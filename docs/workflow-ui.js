@@ -29,6 +29,7 @@ function openAccountManager(){
   dialog.showModal();
 }
 function openWorkflow(list,id=null,seed=null){
+  if(dashboardOnly){dashboardRecord(list,id);return;}
   if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;
   dirty=false;workflowSeed=seed;tab=list;edit=id;week='';render();
   const panel=by('record-editor');if(panel)panel.showModal();

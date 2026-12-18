@@ -62,8 +62,8 @@ async function enterWorkspace(){
 }
 function mergeBackup(current,incoming){
   const next={...current};
-  for(const list of Object.keys(lists)){
-    const records=new Map(current[list].map(row=>[row.id,row]));
+  for(const list of [...Object.keys(lists),...['qaItems','promotionOrders'].filter(k=>incoming[k]!==undefined)]){
+    const records=new Map((current[list]||[]).map(row=>[row.id,row]));
     for(const row of incoming[list]||[]){
       const old=records.get(row.id);
       if(old){

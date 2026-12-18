@@ -57,6 +57,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .life .scope{background:#eef6f3;border-radius:14px;padding:16px}.scope button{margin:4px}.scope details{margin-top:12px}
 .life .oneArea{grid-template-columns:1fr}.life [hidden]{display:none!important}
 @media(max-width:680px){.areaNav,.areaChart{grid-template-columns:repeat(2,minmax(0,1fr))}.life .areaNav button{font-size:14px;padding:8px 3px}}
+
+.content-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.content-panel{min-width:0}.content-panel article,.review-group,.review-card{border:1px solid #d5e3dd;border-radius:12px;padding:14px;margin:12px 0;background:#fff}.content-panel a{display:block;overflow-wrap:anywhere}.content-note,.post-reviews pre,#main pre{white-space:pre-wrap;overflow-wrap:anywhere}.review-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.review-form label{display:flex;flex-direction:column;min-width:0}.review-form label:has(textarea){grid-column:1/-1}.review-form input,.review-form textarea{width:100%;box-sizing:border-box}.review-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:6px}.review-card summary{font-weight:600;cursor:pointer}.promotion-editor{border-top:1px solid #bdcfc5;margin-top:16px;padding-top:16px}@media(max-width:1000px){.content-columns{grid-template-columns:1fr}.review-form{grid-template-columns:1fr}}
 </style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
@@ -64,8 +66,9 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
-<script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261212-qa-entry-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
-<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=123d3ace"></script>
+<script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
+<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-review-1"></script>
+<script src="review-data.js?v=20261218-review-1"></script><script src="review-ui.js?v=20261218-review-1"></script><script src="content-ui.js?v=20261218-review-1"></script>
 <script>
 'use strict';
 const lists={
@@ -84,7 +87,7 @@ let topicOnlyUnpublished=false;
 const by=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node};
 function action(label,run,cls){const b=el('button',label,cls);b.type='button';b.onclick=run;return b}
-async function persist(next){return saveCloud(next)}
+async function persist(next){if(dashboardOnly){alert('请在聊天中告诉我需要更新的内容。');return false;}return saveCloud(next)}
 function lookup(list,id){return data[list].find(row=>row.id===id)}
 function labelValue(type,value){if(!lists[type])return value;return (Array.isArray(value)?value:[value]).map(id=>lookup(type,id)?.title||'已移除').join('、')}
 function createBrief(row){
@@ -96,7 +99,7 @@ by('close').onclick=()=>by('brief').close();
 by('copy').onclick=async()=>{try{await navigator.clipboard.writeText(by('briefText').value);by('copy').textContent='已复制'}catch{by('briefText').select();if(document.execCommand('copy'))by('copy').textContent='已复制'}};
 by('brief').addEventListener('close',()=>by('copy').textContent='复制任务');
 function validBackup(value){
- return value&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
+ return value&&CreatorReview.validExtras(value)&&Object.keys(lists).every(k=>(['metrics','customers'].includes(k)&&value[k]===undefined)||(Array.isArray(value[k])&&new Set(value[k].map(r=>r?.id)).size===value[k].length&&value[k].every(r=>r&&typeof r.id==='string'&&typeof r.title==='string'&&lists[k].fields.every(([name,,type])=>r[name]===undefined||(type==='assets'?Array.isArray(r[name])&&r[name].every(v=>typeof v==='string'):typeof r[name]==='string')))));
 }
 function qaDocumentUrl(value){
  try{const url=new URL(value);return url.protocol==='https:'&&url.hostname==='docs.google.com'&&/^\/document\/d\/[\w-]+(?:\/|$)/.test(url.pathname)?url.origin+url.pathname.split('/').slice(0,4).join('/'):'';}catch{return '';}
@@ -556,11 +559,13 @@ function renderLife(root){
 }
 
 function render(){
- by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>k!=='metrics').map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
+ by('tabs').replaceChildren(action('每日工作台',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>!['metrics','assets','topics','drafts'].includes(k)).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
  by('tabs').children[0].after(action('人生总览',()=>{if(tab==='life')return;if(dirty&&!confirm('放弃尚未保存的编辑？'))return;dirty=false;edit=null;workflowSeed=null;tab='life';render()},tab==='life'?'active':''))
  by('tabs').children[1].after(action('财富管理',()=>{if(tab==='finance'||dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='finance';render()},tab==='finance'?'active':''))
+ by('tabs').children[2].after(action('内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()},['content','assets','topics','drafts'].includes(tab)?'active':''));
  by('tabs').append(action('Q&A',()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;edit=null;workflowSeed=null;tab='qa';render();},tab==='qa'?'active':''));
- const root=by('main');root.replaceChildren();if(tab==='finance'){renderFinance(root);return}if(tab==='life'){renderLife(root);return}if(tab==='qa'){renderQaPage(root);return;}if(tab==='daily'){renderDailyPage(root);return;}renderDailyEntry(root);
+ const root=by('main');root.replaceChildren();if(tab==='finance'){renderFinance(root);return}if(tab==='life'){renderLife(root);return}if(tab==='qa'){renderInlineQa(root);return;}if(tab==='content'){renderContentHub(root);return;}if(tab==='daily'){if(dashboardOnly)renderDailyDashboard(root);else renderDailyPage(root);return;}renderDailyEntry(root);
+ if(['assets','topics','drafts'].includes(tab))root.append(action('← 返回内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()}));
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);
  const input=el(isList?'dialog':'section'),records=el('section','',isList?'list-records':'');grid.append(input,records);
@@ -587,7 +592,7 @@ function render(){
  }
  const submit=el('button','保存','primary');form.append(submit);
  const list=tab;
- if(row)form.append(action('取消编辑',()=>{edit=null;workflowSeed=null;dirty=false;render()}));
+ if(row)form.append(action('取消编辑',()=>{edit=null;workflowSeed=null;dirty=false;if(['assets','topics','drafts'].includes(tab))tab='content';render()}));
  const workflowPanel=el('div','','workflow-form-context');input.append(workflowPanel);wireWorkflowForm(form,list,row,workflowPanel);
  if(list==='drafts')wirePublishForm(form,row);
  form.onsubmit=async e=>{
@@ -607,7 +612,7 @@ function render(){
    }
    let next={...data,[list]:storedRow?data[list].map(item=>item.id===storedRow.id?record:item):[record,...data[list]]};
    if(list==='drafts'){try{next=applyPublishForm(form,next,record);}catch(error){alert(error.message);return;}}
-   if(await persist(next)){edit=null;workflowSeed=null;render()}
+   if(await persist(next)){edit=null;workflowSeed=null;if(['assets','topics','drafts'].includes(list))tab='content';render()}
  };
  records.append(el('h2',isList?'数据一览':spec.title));
  if(isList)renderListTable(records);
@@ -689,9 +694,9 @@ function render(){
  footer.append(action('合并 / 同步备份',()=>file.click()));
  root.append(el('p','数据保存到当前账号的云端工作台。Mac 和 Windows 请使用同一账号登录；仍可随时导出备份。','muted'));
 }
-render();
 </script>
-<script src="cloud-ui.js?v=20261212-qa-entry-1"></script>
+<script src="dashboard-ui.js?v=20261218-review-1"></script>
+<script src="cloud-ui.js?v=20261218-review-1"></script>
 </html>
 
 

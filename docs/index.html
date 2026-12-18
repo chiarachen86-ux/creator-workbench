@@ -59,6 +59,8 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 @media(max-width:680px){.areaNav,.areaChart{grid-template-columns:repeat(2,minmax(0,1fr))}.life .areaNav button{font-size:14px;padding:8px 3px}}
 
 .content-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.content-panel{min-width:0}.content-panel article,.review-group,.review-card{border:1px solid #d5e3dd;border-radius:12px;padding:14px;margin:12px 0;background:#fff}.content-panel a{display:block;overflow-wrap:anywhere}.content-note,.post-reviews pre,#main pre{white-space:pre-wrap;overflow-wrap:anywhere}.review-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.review-form label{display:flex;flex-direction:column;min-width:0}.review-form label:has(textarea){grid-column:1/-1}.review-form input,.review-form textarea{width:100%;box-sizing:border-box}.review-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:6px}.review-card summary{font-weight:600;cursor:pointer}.promotion-editor{border-top:1px solid #bdcfc5;margin-top:16px;padding-top:16px}@media(max-width:1000px){.content-columns{grid-template-columns:1fr}.review-form{grid-template-columns:1fr}}
+
+.review-card{padding:18px 20px;margin:12px 0;line-height:1.65}.review-card>summary{font-size:15px;line-height:1.7;overflow-wrap:anywhere}.review-card p{font-size:14px;line-height:1.7;margin:8px 0}.review-meta{display:flex;flex-wrap:wrap;gap:8px 24px;color:#6a7f77;font-size:12px;margin:10px 0 18px}.review-meta span{white-space:nowrap}.review-metric-section{margin:16px 0}.review-metric-section h4{font-size:14px;margin:0 0 9px}.review-metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.review-metric{background:#f5f9f7;border:1px solid #e0eae5;border-radius:9px;padding:12px;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}.review-metric-label{font-size:12px;color:#60796f;line-height:1.5}.review-metric-value{font-size:25px;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap}.review-metric small{font-size:11px;color:#84948d;white-space:nowrap}.review-funnel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}.review-funnel>div{display:flex;flex-direction:column;gap:4px;border:1px solid #e0eae5;padding:10px 12px;border-radius:8px}.review-funnel span{font-size:12px;color:#60796f}.review-funnel strong{font-size:17px}.review-findings{background:#f1f7f3;border-left:3px solid #8eb4a0;border-radius:6px;padding:12px 16px;margin:16px 0}.review-findings h4{font-size:14px;margin:0 0 6px}.review-findings p{margin:5px 0;font-size:13px}.review-explanation{font-size:12px;color:#71857b;margin:10px 0}.review-explanation p{font-size:12px}.review-growth{color:#3c6b54;font-size:13px!important}.content-panel article{position:relative}.content-panel article:has(.asset-delete)>details>summary{padding-right:55px}.asset-delete{position:absolute;right:12px;top:12px;padding:3px 8px;font-size:12px;color:#a64242;background:#fff7f7;border:1px solid #ead0d0;border-radius:6px}@media(max-width:900px){.review-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:560px){.review-card{padding:12px}.review-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.review-metric-value{font-size:22px}.review-funnel{grid-template-columns:1fr}.review-funnel>div{flex-direction:row;justify-content:space-between;align-items:center}}
 </style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
@@ -68,7 +70,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
 <script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-review-1"></script>
-<script src="review-data.js?v=20261218-review-1"></script><script src="review-ui.js?v=20261218-review-1"></script><script src="content-ui.js?v=20261218-review-1"></script>
+<script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=20261218-asset-trash-1"></script>
 <script>
 'use strict';
 const lists={
@@ -695,7 +697,7 @@ function render(){
  root.append(el('p','数据保存到当前账号的云端工作台。Mac 和 Windows 请使用同一账号登录；仍可随时导出备份。','muted'));
 }
 </script>
-<script src="dashboard-ui.js?v=20261218-review-1"></script>
+<script src="dashboard-ui.js?v=20261218-asset-trash-1"></script>
 <script src="cloud-ui.js?v=20261218-review-1"></script>
 </html>
 

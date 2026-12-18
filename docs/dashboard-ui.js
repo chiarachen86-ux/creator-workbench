@@ -18,6 +18,7 @@ function applyDashboardView(){
  for(const box of root.querySelectorAll('.batch-tools,.promotion-editor,.qa-inline-editor'))box.remove();
  if(tab==='customers')root.querySelector('.grid > section:first-child')?.remove();
  for(const button of root.querySelectorAll('button')){
+  if(button.dataset.dashboardAction==='content-trash')continue;
   if(/新增|添加|编辑|保存|删除|移除|登记|录入|恢复|制作内容|建选题|生成制作任务|管理平台|设置账号|更新本月数据|添加行动|放到今天|^发布$|合并.*同步备份|复制整理任务|复制更新任务|准备更新任务|取消编辑/.test(button.textContent)||/publication-tag|topic-state-button/.test(button.className)){
    if(button.classList.contains('publication-tag')||button.classList.contains('topic-state-button')){const span=el('span',button.textContent,button.className);span.dataset.platform=button.dataset.platform||'';button.replaceWith(span);}else button.remove();
   }

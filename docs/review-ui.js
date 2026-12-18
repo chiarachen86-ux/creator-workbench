@@ -18,11 +18,15 @@ function renderPostReviews(root,rows){
   const group=el('article');group.className='review-group';const draft=data.drafts.find(d=>d.id===items[0].post.draft);group.append(el('h3',draft?.title||items[0].post.title));
   if(items.length>1)group.append(el('p','同一稿件的 '+items.length+' 条平台发布记录。以下为累计表现，发文日期可能不同。','muted'));
   for(const r of items){
-   const card=el('details');card.className='review-card';card.dataset.postId=r.post.id;const summary=el('summary',[r.post.platform,r.post.account||'未分配账号','浏览 '+reviewFmt(r.values.views),'私信 '+reviewFmt(r.values.dmPeople)+' 人'].join(' · '));card.append(summary);
-   card.append(el('p',r.post.title+'；发布 '+(r.post.date||'未填')+'；最新统计 '+(r.latest?.date||'未录入')));
-   const counts=el('div','','review-stats');for(const [k,label] of [['views','浏览/播放'],['likes','点赞'],['comments','评论'],['saves','收藏'],['shares','分享'],['dmPeople','帖子归因私信人数'],['paidDmPeople','其中广告归因私信人数'],['leads','留资人数'],['appointments','约看/预约人数'],['buyers','成交人数']])counts.append(el('p',label+'：'+reviewFmt(r.values[k])+(r.dates[k]?'（'+r.dates[k]+'）':'')));card.append(counts);if(r.changes.views)card.append(el('p','相较 '+r.changes.views.from+' 的累计浏览变化：'+(r.changes.views.value>=0?'+':'')+reviewFmt(r.changes.views.value)+'；这是两次快照之差，不等同于广告增量。','muted'));
-   card.append(el('p','浏览→私信 '+reviewPct(r.rates.dm)+'；私信→留资 '+reviewPct(r.rates.lead)+'；私信→成交 '+reviewPct(r.rates.sale)+'。日期不一致或分母为0时不计算。','muted'));
-   const findings=el('div','','workflow-context');findings.append(el('h4','现在能看出的情况'));for(const text of r.findings)findings.append(el('p',text));card.append(findings);
+   const card=el('details');card.className='review-card';card.dataset.postId=r.post.id;const summary=el('summary',[r.post.platform,r.post.account||'未分配账号','浏览 '+reviewFmt(r.values.views),'私信 '+(r.values.dmPeople==null?'待确认':reviewFmt(r.values.dmPeople)+' 人')].join(' · '));card.append(summary);
+   const meta=el('div','','review-meta');meta.append(el('span','发布 '+(r.post.date||'未填')),el('span','数据更新 '+(r.latest?.date||'未统计')));card.append(meta);
+   const metrics=(title,fields)=>{const section=el('section','','review-metric-section');section.append(el('h4',title));const grid=el('div','','review-metric-grid');for(const [k,label] of fields){const tile=el('div','','review-metric');tile.append(el('span',label,'review-metric-label'),el('strong',r.values[k]==null?'—':reviewFmt(r.values[k]),'review-metric-value'));if(r.values[k]==null)tile.append(el('small','待确认'));else if(r.dates[k]!==r.latest?.date)tile.append(el('small','截至 '+r.dates[k]));grid.append(tile);}section.append(grid);card.append(section);};
+   metrics('内容表现',[['views','浏览 / 播放'],['likes','点赞'],['comments','评论'],['saves','收藏'],['shares','分享']]);
+   metrics('咨询与成交',[['dmPeople','私信人数'],['paidDmPeople','广告归因私信'],['leads','留资人数'],['appointments','预约 / 看车'],['buyers','成交人数']]);
+   if(r.changes.views)card.append(el('p','较 '+r.changes.views.from+' 浏览 '+(r.changes.views.value>=0?'+':'')+reviewFmt(r.changes.views.value),'review-growth'));
+   const funnel=el('div','','review-funnel');for(const [label,value] of [['浏览 → 私信',r.rates.dm],['私信 → 留资',r.rates.lead],['私信 → 成交',r.rates.sale]]){const item=el('div');item.append(el('span',label),el('strong',reviewPct(value)));funnel.append(item);}card.append(funnel);
+   const findings=el('div','','review-findings');findings.append(el('h4','复盘提示'));for(const text of r.findings.slice(0,2))findings.append(el('p',text));card.append(findings);
+   const info=el('details','','review-explanation');info.append(el('summary','数据口径'),el('p','未统计的数据用 — 显示，不等于0。转化率只按同一天的有效数据计算，分母为0时不计算。浏览变化是两次累计快照之差，不等于广告增量。不同平台中的同一个人不自动去重。'));card.append(info);
    const orders=el('details');orders.append(el('summary','投流订单与花费：'+reviewMoney(r.paid.spend)+'（'+r.paid.orders.length+' 单）'));
    orders.append(el('p',r.paid.orders.length?'按已登记订单汇总，重复订单只登记一次；不再叠加统计页中已有的同笔花费。':'暂无结构化订单；花费暂取历史统计里的投流金额，订单效果待补录。','muted'));
    orders.append(el('p','订单点赞 '+reviewFmt(r.paid.likes)+'；收藏 '+reviewFmt(r.paid.saves)+'；评论 '+reviewFmt(r.paid.comments)));

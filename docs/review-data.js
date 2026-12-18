@@ -40,6 +40,16 @@ function saveOrder(data,row){
  const result={...row};for(const k of ['spend','budget','views','impressions','likes','saves','comments','dmOpeners','followers','profileVisits']){if(row[k]===''||row[k]==null){delete result[k];continue;}const n=number(row[k]);if(n===null||(!['spend','budget'].includes(k)&&!Number.isSafeInteger(n)))throw Error('推广数据请填写非负金额或整数');result[k]=n;}
  return {...data,promotionOrders:[...(data.promotionOrders||[]).filter(o=>o.id!==row.id),result]};
 }
+function trashAsset(data,id,trashId,deletedAt){
+ const record=data.assets.find(a=>a.id===id);if(!record)throw Error('素材不存在或已经删除');
+ if(data.topics.some(t=>t.assets?.includes(id)))throw Error('这条素材仍有关联选题，请先调整选题的素材关联');
+ return {...data,assets:data.assets.filter(a=>a.id!==id),contentTrash:[...(data.contentTrash||[]),{id:trashId,type:'assets',deletedAt,record:{...record}}]};
+}
+function restoreAsset(data,trashId){
+ const entry=(data.contentTrash||[]).find(t=>t.id===trashId&&t.type==='assets');if(!entry)throw Error('找不到待恢复素材');
+ if(data.assets.some(a=>a.id===entry.record.id))throw Error('同一素材已存在，请先核对');
+ return {...data,assets:[...data.assets,{...entry.record}],contentTrash:data.contentTrash.filter(t=>t.id!==trashId)};
+}
 function validExtras(data){return ['qaItems','promotionOrders'].every(key=>data[key]===undefined||(Array.isArray(data[key])&&new Set(data[key].map(r=>r?.id)).size===data[key].length&&data[key].every(r=>r&&typeof r.id==='string'&&(key==='qaItems'?typeof r.title==='string'&&typeof r.answer==='string':typeof r.posts==='string'&&typeof r.date==='string'))));}
-root.CreatorReview={number,ratio,history,review,saveSnapshot,saveOrder,validExtras};if(typeof module!=='undefined')module.exports=root.CreatorReview;
+root.CreatorReview={number,ratio,history,review,saveSnapshot,saveOrder,validExtras,trashAsset,restoreAsset};if(typeof module!=='undefined')module.exports=root.CreatorReview;
 })(typeof window!=='undefined'?window:globalThis);

@@ -6,7 +6,7 @@ function renderSavingsBoard(root,model,today){
  box.append(el('h3','36期存款看板'),el('p','专属银行卡单独核算，本金不算收益。每期实际收益和收益率可以直接填写，也可以在聊天中告诉我。','muted'));
  const stats=el('div','','savings-stats');box.append(stats);
  function card(parent,label,value,note){const a=el('article');a.append(el('small',label),el('strong',value));if(note)a.append(el('small',note));parent.append(a);return a;}
- card(stats,'当前登记',s.active.length+' 期','另有历史记录 '+s.history.length+' 条');card(stats,'36期登记本金',money(s.principal),'登记金额合计，不代表银行卡实时余额');card(stats,'已录实际收益',money(s.recordedActual),'汇总已填写的实际收益，不含本金');
+ card(stats,'当前登记',s.active.length+' 期','另有历史记录 '+s.history.length+' 条');card(stats,'36期登记本金',money(s.principal),'登记金额合计，不代表银行卡实时余额');const actualCard=card(stats,'已录实际收益',money(s.recordedActual),'汇总已填写的实际收益，不含本金');
  const horizons=el('div','','savings-horizons');box.append(horizons);
  for(const [title,f] of [['未来12个月预计收益',s.first],['一年后，再往后12个月预计收益',s.second]]){
   const value=f.confirmed===null&&f.tentative===null?null:(f.confirmed||0)+(f.tentative||0);
@@ -27,18 +27,18 @@ function renderSavingsBoard(root,model,today){
   const editor=el('div','','savings-return-editor'),inputs=el('div','','savings-return-inputs'),values={};editor.append(inputs);d.append(editor);
   const message=el('span');
   for(const [key,title,unit] of [['actual','实际收益','元'],['actualRate','实际收益率','%']]){
-   const label=el('label',title+'（'+unit+'）'),input=el('input');input.type='number';input.step='any';input.value=r.p[key]??'';input.placeholder='未提供可留空';input.dataset.dashboardInput='savings-return';input.setAttribute('aria-label',period+' '+title);input.oninput=()=>{dirty=true;message.textContent='待保存';};label.append(input);inputs.append(label);values[key]=input;
+   const label=el('label',title+'（'+unit+'）'),input=el('input');input.type='number';input.step='any';input.value=r.p[key]??'';input.placeholder='未提供可留空';input.dataset.dashboardInput='savings-return';input.setAttribute('aria-label',period+' '+title);input.oninput=()=>{dirty=true;editor.dataset.unsaved='1';message.textContent='待保存';};label.append(input);inputs.append(label);values[key]=input;
   }
   const save=action('保存本期收益',async()=>{
    if(Object.values(values).some(i=>!i.reportValidity()))return;
    try{
-    const next=CreatorSavings.updateReturns(data,r.index,r.p,{actual:values.actual.value,actualRate:values.actualRate.value}),y=window.scrollY;expanded.add(r.index);
-    if(await saveCloud(next)){render();const saved=by('main').querySelector('[data-savings-index="'+r.index+'"] .savings-save-row span');if(saved)saved.textContent='已保存';requestAnimationFrame(()=>window.scrollTo(0,y));}
+    const next=CreatorSavings.updateReturns(data,r.index,r.p,{actual:values.actual.value,actualRate:values.actualRate.value});
+    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.summary(data.financeDesk.plans,today).recordedActual);message.textContent='已保存';comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
     else message.textContent='尚未同步，请查看上方提示';
    }catch(error){message.textContent=error.message;}
   },'primary');save.dataset.dashboardAction='savings-return';save.setAttribute('aria-label',period+' 保存收益');
   const row=el('div','','savings-save-row');row.append(save,message);editor.append(row);
-  if(r.expected!==null&&r.actual!==null)d.append(el('p','实际收益较预计 '+money(r.actual-r.expected)+'。','muted'));
+  const comparison=el('p',r.expected!==null&&r.actual!==null?'实际收益较预计 '+money(r.actual-r.expected)+'。':'','muted');d.append(comparison);
   if(r.p.notes)d.append(el('p',r.p.notes,'content-note'));
  }
  for(const r of s.active)product(list,r);

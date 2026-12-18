@@ -64,3 +64,17 @@ test('explicitly matured undated returns enter cumulative income but never acqui
  assert.equal(S.maturedIncome(p,'2026-12-18','2026-11').total,null);
  assert.equal(JSON.stringify(p),before);
 });
+test('actual yield follows the original annualized formula and the recorded 30-day cycle without a receipt date',()=>{
+ const p={kind:'已到期',amount:'2500',actual:'2.6',bought:'2026-10-26',plan:'2026-11-26',cycleDays:'30'};
+ assert.ok(Math.abs(S.calculateActualRate(p)-1.2653333333333)<1e-10);
+ assert.equal(S.summary([p],'2026-12-18').records[0].actualPct.toFixed(2),'1.27');
+ assert.equal(S.calculateActualRate({...p,actual:''}),null);assert.equal(S.calculateActualRate({...p,amount:'0'}),null);
+ assert.equal(S.calculateActualRate({...p,actual:'0'}),0);assert.ok(S.calculateActualRate({...p,actual:'-2.6'})<0);
+ assert.equal(S.calculateActualRate({amount:'1000',actual:'10'}),null);
+});
+test('auto yield recomputes on income changes, while manual zero and manual overrides are preserved',()=>{
+ const p={title:'test',amount:'2500',cycleDays:'30',actual:'2.6'},data={financeDesk:{plans:[p],bills:[]}};
+ const a=S.updateReturns(data,0,p,{actual:'5.2',actualRate:'2.53',rateMode:'auto'});assert.equal(a.financeDesk.plans[0].actualRateMode,'auto');assert.equal(S.summary(a.financeDesk.plans,'2026-12-18').records[0].actualPct.toFixed(2),'2.53');
+ const b=S.updateReturns(a,0,a.financeDesk.plans[0],{actual:'10',actualRate:'0',rateMode:'manual'});assert.equal(S.summary(b.financeDesk.plans,'2026-12-18').records[0].actualPct,0);
+ const c=S.updateReturns(b,0,b.financeDesk.plans[0],{actual:'10',actualRate:'',rateMode:'auto'});assert.equal(S.summary(c.financeDesk.plans,'2026-12-18').records[0].actualPct.toFixed(2),'4.87');
+});

@@ -4,12 +4,23 @@
  const cents=v=>{const n=number(v);return n===null?null:Math.round(n*100);};
  function day(v){if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return '';const d=new Date(v+'T00:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v?v:'';}
  function monthAfter(value,n){const d=new Date(value+'T00:00:00Z'),wanted=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(wanted,last));return d.toISOString().slice(0,10);}
+ function cycleLength(p){
+  const supplied=number(p.cycleDays)??number(p.sourceCycleDays);
+  if(supplied!==null)return supplied>0?supplied:null;
+  const start=day(p.bought),end=day(p.plan)||day(p.due)||day(p.original),days=start&&end?(Date.parse(end)-Date.parse(start))/86400000:0;
+  return days>0?days:null;
+ }
+ function calculateActualRate(p,actual=p.actual){
+  const amount=cents(p.amount),gain=cents(actual),cycle=cycleLength(p);
+  return amount>0&&gain!==null&&cycle?gain/amount*365/cycle*100:null;
+ }
+ function actualRate(p){const manual=number(p.actualRate);return p.actualRateMode!=='auto'&&manual!==null?manual:calculateActualRate(p);}
  function summary(plans,asOf){
   if(!day(asOf))throw Error('统计日期无效');
   const records=(plans||[]).map((p,index)=>{const amount=cents(p.amount),expected=cents(p.expected),actual=cents(p.actual),received=day(p.received),bought=day(p.bought),due=day(p.due),planned=day(p.plan),original=day(p.original);const closed=p.kind==='已到期';const date=planned||due||original;
-   const cycle=number(p.cycleDays??p.sourceCycleDays)??(date&&bought?Math.round((Date.parse(date)-Date.parse(bought))/86400000):null),expectedRate=number(p.expectedRate??p.sourceExpectedRate);
+   const cycle=cycleLength(p),expectedRate=number(p.expectedRate??p.sourceExpectedRate);
    const days=received&&bought?Math.round((Date.parse(received)-Date.parse(bought))/86400000):0;
-   return{p,index,closed,amount,expected,actual,received,bought,date,cycleDays:cycle>0?cycle:null,expectedAnnualPct:expectedRate!==null?expectedRate*100:amount>0&&expected!==null&&cycle>0?expected/amount*365/cycle*100:null,actualPct:number(p.actualRate),dateSource:planned?'plan':due?'due':original?'original':'',returnPct:amount>0&&actual!==null?actual/amount*100:null,annualPct:amount>0&&actual!==null&&days>0&&received<=asOf?actual/amount*365/days*100:null};});
+   return{p,index,closed,amount,expected,actual,received,bought,date,cycleDays:cycle>0?cycle:null,expectedAnnualPct:expectedRate!==null?expectedRate*100:amount>0&&expected!==null&&cycle>0?expected/amount*365/cycle*100:null,actualPct:actualRate(p),dateSource:planned?'plan':due?'due':original?'original':'',returnPct:amount>0&&actual!==null?actual/amount*100:null,annualPct:amount>0&&actual!==null&&days>0&&received<=asOf?actual/amount*365/days*100:null};});
   let period=0;for(const r of records)if(!r.closed)r.period=++period;
   const active=records.filter(r=>!r.closed),history=records.filter(r=>r.closed);
   const sum=(rows,key)=>rows.reduce((a,r)=>a+(r[key]??0),0),known=(rows,key)=>rows.filter(r=>r[key]!==null);
@@ -30,7 +41,9 @@
  function updateReturns(data,index,before,values){
   const plans=data.financeDesk?.plans;if(!plans||!same(plans[index],before))throw Error('本期记录已变化，请读取最新数据后再填写。');
   for(const key of ['actual','actualRate'])if(values[key]!==''&&number(values[key])===null)throw Error('收益和收益率请填写有效数字，未提供时留空。');
-  const next=plans.slice();next[index]={...plans[index],actual:values.actual,actualRate:values.actualRate};return{...data,financeDesk:{...data.financeDesk,plans:next}};
+  const mode=values.rateMode||(values.actualRate===''?'auto':'manual');if(!['auto','manual'].includes(mode))throw Error('收益率口径无效。');
+  const calculated=calculateActualRate(plans[index],values.actual),rate=mode==='auto'?(calculated===null?'':String(Math.round(calculated*1e8)/1e8)):values.actualRate;
+  const next=plans.slice();next[index]={...plans[index],actual:values.actual,actualRate:rate,actualRateMode:mode};return{...data,financeDesk:{...data.financeDesk,plans:next}};
  }
  function applyUpdate(data,patch){
   const before=data.financeDesk?.plans;
@@ -45,5 +58,5 @@
   });
   return{...data,financeDesk:{...data.financeDesk,plans:patch.afterPlans.map(p=>({...p}))}};
  }
- const api={summary,day,monthAfter,maturedIncome,updateReturns,applyUpdate};root.CreatorSavings=api;if(typeof module!=='undefined')module.exports=api;
+ const api={summary,day,monthAfter,cycleLength,calculateActualRate,maturedIncome,updateReturns,applyUpdate};root.CreatorSavings=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,20 +1,74 @@
 'use strict';
+function contentGroups(rows,key){
+ const groups=new Map();
+ for(const row of rows){
+  const id=key(row)||row;
+  if(!groups.has(id)) groups.set(id,[]);
+  groups.get(id).push(row);
+ }
+ return [...groups.values()];
+}
 function renderContentHub(root){
+ const pairs=new Map();
+ for(const topic of data.topics){
+  const assets=data.assets.filter(a=>topic.assets?.includes(a.id));
+  if(assets.length!==2)continue;
+  const draft=data.drafts.find(d=>d.imageSource&&d.videoSource&&d.imageSource!==d.videoSource&&assets.some(a=>a.url===d.imageSource)&&assets.some(a=>a.url===d.videoSource));
+  if(draft&&!assets.some(a=>pairs.has(a.id)))for(const asset of assets)pairs.set(asset.id,topic);
+ }
+ const groups={
+  assets:contentGroups(data.assets,a=>pairs.get(a.id)?.id),
+  drafts:contentGroups(data.drafts,d=>d.imageSource&&d.videoSource?JSON.stringify([d.imageSource,d.videoSource]):null)
+ };
  const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
- const tools=el('div','','actions');for(const [k,title] of [['assets','素材库'],['topics','每周选题'],['drafts','内容制作']]){const link=el('a',title+' '+data[k].length);link.href='#content-'+k;tools.append(link);}page.append(tools);
+ const tools=el('div','','actions');for(const [k,title] of [['assets','素材库'],['topics','每周选题'],['drafts','内容制作']]){const link=el('a',title+' '+(groups[k]||data[k]).length);link.href='#content-'+k;tools.append(link);}page.append(tools);
  const columns=el('div','','content-columns');page.append(columns);
  for(const list of ['assets','topics','drafts']){
   const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
-  let rows=data[list];if(list==='topics'){const filter=el('input');filter.type='date';filter.value=week;filter.setAttribute('aria-label','内容工作台选题按周筛选');filter.onchange=()=>{week=filter.value;render()};panel.append(filter);if(week){const d=new Date(week+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);const from=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+6);const to=d.toISOString().slice(0,10);rows=rows.filter(r=>r.date>=from&&r.date<=to);}rows=rows.slice().sort((a,b)=>Number(CreatorWorkflow.topicProgress(data,a).published)-Number(CreatorWorkflow.topicProgress(data,b).published));}
+  let rows=data[list];if(list==='topics'){rows=rows.slice().sort((a,b)=>Number(CreatorWorkflow.topicProgress(data,a).published)-Number(CreatorWorkflow.topicProgress(data,b).published));}
   if(!rows.length)panel.append(el('p','暂无记录。','muted'));
-  for(const item of rows){const card=el('article'),details=el('details');card.dataset.recordId=item.id;details.append(el('summary',item.title));card.append(details);
-   if(list==='assets'){const remove=action('删除',async()=>{if(!confirm('将「'+item.title+'」移入素材回收区？'))return;try{if(await saveCloud(CreatorReview.trashAsset(data,item.id,crypto.randomUUID(),new Date().toISOString())))render();}catch(error){alert(error.message);}},'asset-delete');remove.dataset.dashboardAction='content-trash';remove.setAttribute('aria-label','删除素材：'+item.title);card.append(remove);}
-   if(list==='topics'){renderTopicLabels(card,item);card.append(action('编辑',()=>openWorkflow(list,item.id)));}if(list==='drafts')renderDraftLabels(card,item);
-   const assets=list==='assets'?[item]:list==='topics'?(item.assets||[]).map(id=>lookup('assets',id)).filter(Boolean):[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';card.append(link);}
+  for(const group of groups[list]||rows.map(row=>[row])){
+   const card=el('article'),first=group[0];
+   card.dataset.recordId=first.id;
+   if(list==='topics'){
+    const done=CreatorWorkflow.topicProgress(data,first).published;
+    const next=done?'未发布':'已发布';
+    const tag=action(done?'已发布':'未发布',async()=>{
+     if(tag.disabled)return;
+     if(dirty){alert('请先处理尚未同步的更改。');return;}
+     const current=data.topics.find(t=>t.id===first.id);
+     if(!current||CreatorWorkflow.topicProgress(data,current).published!==done){render();return;}
+     tag.disabled=true;
+     try{
+      const topics=data.topics.map(t=>t.id===first.id?{...t,publicationState:next}:t);
+      if(await saveCloud({...data,topics}))render();
+     }finally{tag.disabled=false;}
+    },'tag topic-toggle');
+    tag.title='点击标记为'+next;
+    tag.setAttribute('aria-label',first.title+'，'+(done?'已发布':'未发布')+'，点击标记为'+next);
+    tag.style.cssText=done?'background:#dcfce7;color:#166534':'background:#fff2c5;color:#854d0e';
+    card.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px';
+    tag.style.cssText+=';flex-shrink:0;cursor:pointer;border:0;padding:6px 10px;white-space:nowrap';
+    card.append(el('span',first.title),tag);panel.append(card);continue;
+   }
+   const shared=group.length>1;
+   if(shared){
+    const owner=list==='assets'?pairs.get(first.id):data.topics.find(t=>t.id===first.topic)||pairs.get(data.assets.find(a=>a.url===first.imageSource)?.id);
+    card.append(el('strong',owner?.title||'共用素材'));
+   }
+   for(const item of group){
+   const details=el('details');if(item!==first)details.dataset.recordId=item.id;
+   if(shared)details.style.cssText='border-top:1px solid #e0ebe6;margin-top:12px;padding-top:10px';
+   details.append(el('summary',item.title));card.append(details);
+   if(list==='assets'){const remove=action('删除',async()=>{if(!confirm('将「'+item.title+'」移入素材回收区？'))return;try{if(await saveCloud(CreatorReview.trashAsset(data,item.id,crypto.randomUUID(),new Date().toISOString())))render();}catch(error){alert(error.message);}},'asset-delete');if(shared)remove.style.position='static';remove.dataset.dashboardAction='content-trash';remove.setAttribute('aria-label','删除素材：'+item.title);(shared?details:card).append(remove);}
+   if(list==='drafts')renderDraftLabels(card,item);
+   const assets=list==='assets'?[item]:item!==first?[]:[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',shared&&list==='assets'?(/封面/.test(a.title)?'打开封面':/成片/.test(a.title)?'打开成片':'打开素材'):a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';if(shared&&list==='drafts')card.insertBefore(link,details);else card.append(link);}
    for(const [name,label,type] of lists[list].fields){if(name==='title'||!item[name]?.length||type==='url')continue;details.append(el('div',label+'：'+labelValue(type,item[name]),type==='area'?'content-note':'meta'));}
    renderWorkflow(details,list,item);details.append(action('编辑'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list,item.id)));
-   if(list==='topics')details.append(action('生成制作任务',()=>createBrief(item)));
-   if(list!=='assets')details.append(action('删除',async()=>{const used=list==='assets'?data.topics.some(r=>r.assets?.includes(item.id)):list==='topics'?data.drafts.some(r=>r.topic===item.id):data.posts.some(r=>r.draft===item.id);if(used){alert('该记录已被引用，请先修改关联记录。');return;}if(confirm('删除「'+item.title+'」？')&&await persist({...data,[list]:data[list].filter(r=>r.id!==item.id)}))render();}));panel.append(card);
+
+   if(list!=='assets')details.append(action('删除',async()=>{const used=list==='assets'?data.topics.some(r=>r.assets?.includes(item.id)):list==='topics'?data.drafts.some(r=>r.topic===item.id):data.posts.some(r=>r.draft===item.id);if(used){alert('该记录已被引用，请先修改关联记录。');return;}if(confirm('删除「'+item.title+'」？')&&await persist({...data,[list]:data[list].filter(r=>r.id!==item.id)}))render();}));
+   }
+   panel.append(card);
   }
   if(list==='assets'&&(data.contentTrash||[]).some(t=>t.type==='assets')){const trash=el('details');trash.append(el('summary','素材回收区'));for(const entry of data.contentTrash.filter(t=>t.type==='assets')){const line=el('div');line.append(el('p',entry.record.title));const restore=action('恢复',async()=>{try{if(await saveCloud(CreatorReview.restoreAsset(data,entry.id)))render();}catch(error){alert(error.message);}});restore.dataset.dashboardAction='content-trash';restore.setAttribute('aria-label','恢复素材：'+entry.record.title);line.append(restore);trash.append(line);}panel.append(trash);}
  }

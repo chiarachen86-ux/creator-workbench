@@ -110,7 +110,7 @@ function renderContentHub(root){
  }
  const groups={
   assets:contentGroups(data.assets,a=>pairs.get(a.id)?.id),
-  drafts:contentGroups(data.drafts,d=>d.imageSource&&d.videoSource?JSON.stringify([d.imageSource,d.videoSource]):null)
+  drafts:hubDraftGroups(data)
  };
  const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
  renderHubChart(page,groups);hubReminders(page);
@@ -146,22 +146,7 @@ function renderContentHub(root){
    if(list==='assets'){
     renderAssetGroup(card,group,pairs.get(first.id));panel.append(card);continue;
    }
-   const shared=group.length>1;
-   if(shared){
-    const owner=data.topics.find(t=>t.id===first.topic)||pairs.get(data.assets.find(a=>a.url===first.imageSource)?.id);
-    card.append(el('strong',owner?.title||'共用素材'));
-   }
-   for(const item of group){
-   const details=el('details');if(item!==first)details.dataset.recordId=item.id;
-   if(shared)details.style.cssText='border-top:1px solid #e0ebe6;margin-top:12px;padding-top:10px';
-   details.append(el('summary',item.title));card.append(details);
-   if(list==='drafts')hubControls(card,item);
-   const assets=item!==first?[]:[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';if(shared&&list==='drafts')card.insertBefore(link,details);else card.append(link);}
-   for(const [name,label,type] of lists[list].fields){if(name==='title'||!item[name]?.length||type==='url')continue;details.append(el('div',label+'：'+labelValue(type,item[name]),type==='area'?'content-note':'meta'));}
-   renderWorkflow(details,list,item);details.append(action('编辑'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list,item.id)));
-
-   if(list!=='assets')details.append(action('删除',async()=>{const used=list==='assets'?data.topics.some(r=>r.assets?.includes(item.id)):list==='topics'?data.drafts.some(r=>r.topic===item.id):data.posts.some(r=>r.draft===item.id);if(used){alert('该记录已被引用，请先修改关联记录。');return;}if(confirm('删除「'+item.title+'」？')&&await persist({...data,[list]:data[list].filter(r=>r.id!==item.id)}))render();}));
-   }
+   hubDraftCard(card,group,pairs);
    panel.append(card);
   }
   if(list==='assets'&&(data.contentTrash||[]).some(t=>t.type==='assets')){const trash=el('details');trash.append(el('summary','素材回收区'));for(const entry of data.contentTrash.filter(t=>t.type==='assets')){const line=el('div');line.append(el('p',entry.record.title));const restore=action('恢复',async()=>{try{if(await saveCloud(CreatorReview.restoreAsset(data,entry.id)))render();}catch(error){alert(error.message);}});restore.dataset.dashboardAction='content-trash';restore.setAttribute('aria-label','恢复素材：'+entry.record.title);line.append(restore);trash.append(line);}panel.append(trash);}
@@ -191,12 +176,21 @@ const hubFields={views:'浏览或播放',likes:'点赞',comments:'评论',saves:
 function hubPending(db,p,today){
  return !!p.reviewDue&&hubPublished(p)&&!db.metrics.some(m=>m.posts===p.id&&m.date>=p.reviewDue&&m.date<=today&&Object.keys(hubFields).some(k=>String(m[k]??'').trim()!==''));
 }
+function hubDraftGroups(db){
+ const groups=contentGroups(db.drafts,d=>d.imageSource&&d.videoSource?JSON.stringify([d.imageSource,d.videoSource]):null);
+ const complete=new Map(db.drafts.map(draft=>{
+  const rows=hubRows(db,draft);
+  return [draft,rows.length>0&&rows.every(row=>row.post&&hubPublished(row.post))];
+ }));
+ for(const group of groups)group.sort((a,b)=>Number(complete.get(a))-Number(complete.get(b)));
+ return groups.sort((a,b)=>Number(complete.get(a[0]))-Number(complete.get(b[0])));
+}
 function hubRows(db,draft){
  const posts=db.posts.filter(p=>p.draft===draft.id&&p.platform);
  const targets=(draft.publicationTargets||[]).filter(t=>t.platform&&!posts.some(p=>p.platform===t.platform&&(p.account||'')===(t.account||'')));
  const fallback=draft.publishPlatform||draft.title.match(/^【(快手|抖音|小红书|视频号|公众号|闲鱼|YouTube)】/)?.[1];
  if(fallback&&!targets.some(t=>t.platform===fallback)&&!posts.some(p=>p.platform===fallback))targets.push({platform:fallback,account:''});
- return [...targets.map(target=>({target})),...posts.map(post=>({post}))];
+ return [...targets.map(target=>({target})),...posts.map(post=>({post}))].sort((a,b)=>Number(!!a.post&&hubPublished(a.post))-Number(!!b.post&&hubPublished(b.post)));
 }
 function hubUpdate(db,draft,row,platform,account,toggle,now){
  const {post,target}=row;
@@ -230,13 +224,60 @@ async function hubWrite(build){
  }catch(e){alert(e.message);}
  return false;
 }
-function hubControls(card,draft){
- const rows=hubRows(data,draft);
- if(!rows.length)rows.push({target:{platform:'',account:''}});
- for(const row of rows){
+function hubDraftDialog(draft,row){
+ const source=row.post||row.target;
+ const dialog=el('dialog'),head=el('div');
+ dialog.setAttribute('aria-label','平台稿件详情');
+ dialog.style.cssText='width:min(600px,94vw);max-height:85vh;overflow:auto;overflow-wrap:anywhere;border:1px solid #d5e3dd;border-radius:16px;padding:20px;color:#153c32';
+ head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px';
+ const published=row.post&&hubPublished(row.post);
+ head.append(el('strong',[source.platform||'待选平台',source.account||'待选账号',published?'已发布':'未发布'].join(' · ')),action('关闭',()=>dialog.close()));
+ dialog.append(head,el('h3',draft.title));
+ if(published){
+  const info=[source.date&&source.date+' 发布',source.reviewDue&&(hubPending(data,source,hubDay())?source.reviewDue+' 提醒录入':'已录入')].filter(Boolean);
+  if(info.length)dialog.append(el('p',info.join(' · '),'muted'));
+ }
+ for(const [name,label,type] of lists.drafts.fields){
+  if(name==='title'||!draft[name]?.length||type==='url')continue;
+  const value=el('p',labelValue(type,draft[name]));
+  value.style.cssText='white-space:pre-wrap;line-height:1.75;margin:4px 0 16px';
+  dialog.append(el('strong',label),value);
+ }
+ const links=el('div','','actions');
+ for(const [label,url] of [['图片素材',draft.imageSource],['视频素材',draft.videoSource],['打开帖子',row.post?.url]]){
+  if(!/^https?:\/\//i.test(url||''))continue;
+  const link=el('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';links.append(link);
+ }
+ dialog.append(links);
+ renderWorkflow(dialog,'drafts',draft);
+ if(!dashboardOnly){
+  dialog.append(action('编辑内容',()=>{dialog.close();openWorkflow('drafts',draft.id)}),action('删除',async()=>{
+   if(data.posts.some(p=>p.draft===draft.id))return alert('该记录已被引用，请先修改关联记录。');
+   if(confirm('删除「'+draft.title+'」？')&&await persist({...data,drafts:data.drafts.filter(d=>d.id!==draft.id)})){dialog.close();render();}
+  }));
+ }else{
+  for(const button of dialog.querySelectorAll('.workflow-context > .actions button'))button.remove();
+ }
+ dialog.addEventListener('click',e=>{if(e.target.closest('.workflow-context button'))dialog.close()},{capture:true});
+ dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
+}
+function hubDraftCard(card,group,pairs){
+ const owner=group.map(d=>data.topics.find(t=>t.id===d.topic)).find(Boolean)||pairs.get(data.assets.find(a=>a.url&&a.url===group[0].imageSource)?.id);
+ card.append(el('strong',owner?.title||(group.length===1?group[0].title:'共用素材')));
+ const lines=group.flatMap(draft=>{
+  const rows=hubRows(data,draft);
+  if(!rows.length)rows.push({target:{platform:'',account:''}});
+  return rows.map(row=>({draft,row,done:!!row.post&&hubPublished(row.post)}));
+ });
+ for(const {draft,row} of lines.sort((a,b)=>Number(a.done)-Number(b.done)))hubControls(card,draft,row);
+}
+function hubControls(card,draft,row){
   const source=row.post||row.target,active=row.post&&hubPublished(row.post);
   const line=el('div'),select=el('select');
-  line.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
+  line.style.cssText='display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #e0ebe6;cursor:pointer';
+  line.dataset.recordId=draft.id;
+  const open=()=>hubDraftDialog(draft,row);
+  line.onclick=e=>{if(!e.target.closest('button,select,option'))open()};
   const pick=(control,label)=>{
    control.dataset.dashboardInput='draft-account';
    control.setAttribute('aria-label',draft.title+' · '+label);
@@ -244,12 +285,12 @@ function hubControls(card,draft){
   };
   let platform=source.platform;
   if(platform){
-   const badge=el('span',platform,'tag');badge.dataset.platform=platform;line.append(badge);
+   const badge=action(platform,open,'tag');badge.style.cssText='border:0;margin:0;cursor:pointer;padding:7px 9px;min-width:58px;white-space:nowrap';badge.title='查看稿件详情';badge.setAttribute('aria-label','查看'+platform+'稿件详情');badge.dataset.platform=platform;line.append(badge);
   }else{
    const platforms=el('select');pick(platforms,'平台');
    platforms.add(new Option('选择平台',''));
    for(const v of new Set(['快手','视频号','抖音','小红书','公众号','闲鱼','YouTube',...CreatorWorkflow.accountPairs(data).map(p=>p.platform)]))platforms.add(new Option(v,v));
-   platforms.onchange=()=>{platform=platforms.value;options();};line.append(platforms);
+   platforms.onchange=()=>{platform=platforms.value;options();};const holder=el('div');holder.append(platforms,action('详情',open));line.append(holder);
   }
   pick(select,(platform||'发布')+'账号');
   function options(){
@@ -272,12 +313,6 @@ function hubControls(card,draft){
   toggle.setAttribute('aria-label',[platform,source.account,draft.title,toggle.textContent].filter(Boolean).join(' · '));
   toggle.style.cssText='margin:0;padding:7px 12px;border:0;border-radius:8px;cursor:pointer;'+(active?'color:#116047;background:#daf5e7':'color:#935610;background:#fff0c8');
   line.append(select,toggle);card.append(line);
-  if(active){
-   const p=row.post;
-   const info=[p.date&&p.date+' 发布',p.reviewDue&&(hubPending(data,p,hubDay())?p.reviewDue+' 提醒录入':'已录入')].filter(Boolean);
-   if(info.length)card.append(el('small',info.join(' · '),'muted'));
-  }
- }
 }
 function hubEntry(post){
  const dialog=el('dialog'),form=el('form'),fields={};

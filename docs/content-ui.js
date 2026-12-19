@@ -113,7 +113,7 @@ function renderContentHub(root){
   drafts:contentGroups(data.drafts,d=>d.imageSource&&d.videoSource?JSON.stringify([d.imageSource,d.videoSource]):null)
  };
  const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
- renderHubChart(page,groups);
+ renderHubChart(page,groups);hubReminders(page);
  const columns=el('div','','content-columns');page.append(columns);
  for(const list of ['assets','topics','drafts']){
   const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
@@ -155,7 +155,7 @@ function renderContentHub(root){
    const details=el('details');if(item!==first)details.dataset.recordId=item.id;
    if(shared)details.style.cssText='border-top:1px solid #e0ebe6;margin-top:12px;padding-top:10px';
    details.append(el('summary',item.title));card.append(details);
-   if(list==='drafts')renderDraftLabels(card,item);
+   if(list==='drafts')hubControls(card,item);
    const assets=item!==first?[]:[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';if(shared&&list==='drafts')card.insertBefore(link,details);else card.append(link);}
    for(const [name,label,type] of lists[list].fields){if(name==='title'||!item[name]?.length||type==='url')continue;details.append(el('div',label+'：'+labelValue(type,item[name]),type==='area'?'content-note':'meta'));}
    renderWorkflow(details,list,item);details.append(action('编辑'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list,item.id)));
@@ -177,3 +177,154 @@ function renderInlineQa(root){
 function editInlineQa(section,row={}){
  section.querySelector('.qa-inline-editor')?.remove();const form=el('form','','qa-inline-editor review-form');form.append(el('h3',row.id?'编辑问答':'新增问答'));const fields={};for(const [k,label,type] of [['title','问题','text'],['answer','回答与依据','textarea'],['account','所属平台与账号','text'],['status','确认状态','text']])fields[k]=reviewInput(form,label,type,row[k]||'');fields.title.required=true;const save=el('button','保存问答','primary');save.type='submit';form.append(save,action('取消',()=>{if(dirty&&!confirm('放弃未保存的问答？'))return;dirty=false;form.remove();}));form.onsubmit=async e=>{e.preventDefault();const q={...row,...Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value.trim()])),id:row.id||crypto.randomUUID(),updated:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())};const items=row.id?(data.qaItems||[]).map(i=>i.id===row.id?q:i):[q,...(data.qaItems||[])];if(await persist({...data,qaItems:items}))render();};section.append(form);form.scrollIntoView({block:'nearest'});
 }
+
+function hubDay(now=new Date()){
+ return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(now);
+}
+function hubDue(day){
+ const d=new Date(day+'T00:00:00Z');
+ d.setUTCDate(d.getUTCDate()+7);
+ return d.toISOString().slice(0,10);
+}
+function hubPublished(p){return !p.status||p.status==='已发布';}
+const hubFields={views:'浏览或播放',likes:'点赞',comments:'评论',saves:'收藏',shares:'分享'};
+function hubPending(db,p,today){
+ return !!p.reviewDue&&hubPublished(p)&&!db.metrics.some(m=>m.posts===p.id&&m.date>=p.reviewDue&&m.date<=today&&Object.keys(hubFields).some(k=>String(m[k]??'').trim()!==''));
+}
+function hubRows(db,draft){
+ const posts=db.posts.filter(p=>p.draft===draft.id&&p.platform);
+ const targets=(draft.publicationTargets||[]).filter(t=>t.platform&&!posts.some(p=>p.platform===t.platform&&(p.account||'')===(t.account||'')));
+ const fallback=draft.publishPlatform||draft.title.match(/^【(快手|抖音|小红书|视频号|公众号|闲鱼|YouTube)】/)?.[1];
+ if(fallback&&!targets.some(t=>t.platform===fallback)&&!posts.some(p=>p.platform===fallback))targets.push({platform:fallback,account:''});
+ return [...targets.map(target=>({target})),...posts.map(post=>({post}))];
+}
+function hubUpdate(db,draft,row,platform,account,toggle,now){
+ const {post,target}=row;
+ const active=post&&hubPublished(post);
+ if(!platform)throw Error('请先选择平台。');
+ if(!account&&!(active&&toggle))throw Error('请先选择或补充账号。');
+ if(hubRows(db,draft).some(r=>{
+  const t=r.post||r.target;
+  return (r.post?r.post.id!==post?.id:t!==target)&&t.platform===platform&&t.account===account;
+ }))throw Error('该稿件已有这个平台和账号，请直接使用原记录。');
+ const targets=(draft.publicationTargets||[]).filter(t=>t!==target&&!(post&&t.platform===post.platform&&(t.account||'')===(post.account||'')));
+ if(!post&&!toggle)targets.push({...target,platform,account});
+ const updated={...draft,publicationTargets:targets};
+ let next={...db,drafts:db.drafts.map(d=>d.id===draft.id?updated:d)};
+ if(account&&!CreatorWorkflow.accountOptions(db,platform).includes(account)){
+  next.accountOptions=[...(db.accountOptions||[]),{platform,account}];
+ }
+ if(!toggle||active){
+  next.posts=db.posts.map(p=>p===post?{...p,account,...(toggle?{status:'未发布',reviewDue:null}:{})}:p);
+  return next;
+ }
+ const day=hubDay(now),id=post?.id||crypto.randomUUID();
+ next=CreatorWorkflow.publish(next,updated,{postId:post?.id,platform,account,date:day,url:post?.url},id);
+ next.posts=next.posts.map(p=>p.id===id?{...p,title:post?.title||draft.title,publishedAt:now.toISOString(),reviewDue:hubDue(day)}:p);
+ return next;
+}
+async function hubWrite(build){
+ if(dirty||unsavedPayload||cloudBusy||!cloudReady){alert('请先完成云端同步，再操作。');return false;}
+ try{
+  if(await saveCloud(build())){render();return true;}
+ }catch(e){alert(e.message);}
+ return false;
+}
+function hubControls(card,draft){
+ const rows=hubRows(data,draft);
+ if(!rows.length)rows.push({target:{platform:'',account:''}});
+ for(const row of rows){
+  const source=row.post||row.target,active=row.post&&hubPublished(row.post);
+  const line=el('div'),select=el('select');
+  line.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0';
+  const pick=(control,label)=>{
+   control.dataset.dashboardInput='draft-account';
+   control.setAttribute('aria-label',draft.title+' · '+label);
+   control.style.cssText='width:auto;min-width:0;max-width:100%;padding:7px 8px;font-size:14px;margin:0;border-radius:8px';
+  };
+  let platform=source.platform;
+  if(platform){
+   const badge=el('span',platform,'tag');badge.dataset.platform=platform;line.append(badge);
+  }else{
+   const platforms=el('select');pick(platforms,'平台');
+   platforms.add(new Option('选择平台',''));
+   for(const v of new Set(['快手','视频号','抖音','小红书','公众号','闲鱼','YouTube',...CreatorWorkflow.accountPairs(data).map(p=>p.platform)]))platforms.add(new Option(v,v));
+   platforms.onchange=()=>{platform=platforms.value;options();};line.append(platforms);
+  }
+  pick(select,(platform||'发布')+'账号');
+  function options(){
+   select.replaceChildren(new Option('选择账号',''));
+   for(const v of new Set([...CreatorWorkflow.accountOptions(data,platform),source.account].filter(Boolean)))select.add(new Option(v,v));
+   select.add(new Option('＋ 新账号','__new__'));select.value=source.account||'';select.disabled=!platform;
+  }
+  options();
+  const update=(account,toggle)=>hubWrite(()=>hubUpdate(data,draft,row,platform,account,toggle,new Date()));
+  select.onchange=async()=>{
+   let value=select.value;
+   if(value==='__new__')value=prompt('请输入'+platform+'账号名称')?.trim();
+   if(!value||value===source.account||!await update(value,false))options();
+  };
+  const toggle=action(active?'已发布':'未发布',async()=>{
+   if(active&&!confirm('将该条记录改回未发布并取消提醒？原有统计会保留。'))return;
+   await update(source.account||'',true);
+  },'tag');
+  toggle.title=active?'点击改回未发布':'点击标记已发布，七天后提醒';
+  toggle.setAttribute('aria-label',[platform,source.account,draft.title,toggle.textContent].filter(Boolean).join(' · '));
+  toggle.style.cssText='margin:0;padding:7px 12px;border:0;border-radius:8px;cursor:pointer;'+(active?'color:#116047;background:#daf5e7':'color:#935610;background:#fff0c8');
+  line.append(select,toggle);card.append(line);
+  if(active){
+   const p=row.post;
+   const info=[p.date&&p.date+' 发布',p.reviewDue&&(hubPending(data,p,hubDay())?p.reviewDue+' 提醒录入':'已录入')].filter(Boolean);
+   if(info.length)card.append(el('small',info.join(' · '),'muted'));
+  }
+ }
+}
+function hubEntry(post){
+ const dialog=el('dialog'),form=el('form'),fields={};
+ dialog.style.cssText='width:min(440px,92vw);max-height:90vh;overflow:auto';
+ form.append(el('h3','录入帖子信息'),el('p',[post.platform,post.account,post.title].join(' · ')));
+ for(const [key,name] of Object.entries({url:'帖子链接（可选）',...hubFields})){
+  const label=el('label',name),input=el('input');
+  input.type=key==='url'?'url':'number';input.min='0';input.step='1';
+  input.value=key==='url'?post.url||'':'';
+  fields[key]=input;label.append(input);form.append(label);
+ }
+ const submit=el('button','保存','primary');submit.type='submit';
+ form.append(submit,action('取消',()=>dialog.close()));
+ form.onsubmit=async e=>{
+  e.preventDefault();submit.disabled=true;
+  const {url,...values}=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value.trim()]));
+  const saved=await hubWrite(()=>{
+   const next=CreatorWorkflow.weeklySave(data,[{posts:post.id,...values}],hubDay(),()=>crypto.randomUUID());
+   next.posts=data.posts.map(p=>p.id===post.id?{...p,url}:p);
+   return next;
+  });
+  if(saved)dialog.close();else submit.disabled=false;
+ };
+ dialog.append(form);document.body.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+}
+function hubReminders(root){
+ const today=hubDay();
+ root.dataset.reviewDay=today;
+ root.querySelector(':scope > .hub-due')?.remove();
+ const due=data.posts.filter(p=>hubPending(data,p,today)&&p.reviewDue<=today).sort((a,b)=>a.reviewDue.localeCompare(b.reviewDue));
+ if(!due.length)return;
+ const box=el('section','','hub-due');box.style.cssText='padding:16px;border:1px solid #edd6a3;background:#fffaf0;border-radius:12px;margin-bottom:16px';
+ box.append(el('h3','发布满 7 天 · 待录入 '+due.length+' 篇'));
+ for(const post of due){
+  const row=el('div'),open=action('录入帖子信息',()=>hubEntry(post),'primary');
+  open.dataset.dashboardAction='post-review';
+  row.style.cssText='display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:10px 0';
+  row.append(el('span',[post.reviewDue,post.platform,post.account,post.title].filter(Boolean).join(' · ')),open);box.append(row);
+ }
+ root.prepend(box);
+}
+
+function refreshHubDay(){
+ if(document.hidden)return;
+ for(const root of document.querySelectorAll('#main [data-review-day],#main[data-review-day]')){
+  if(root.id==='main'&&tab!=='daily')continue;
+  if(root.dataset.reviewDay!==hubDay())hubReminders(root);
+ }
+}
+if(typeof document!=='undefined'){document.addEventListener('visibilitychange',refreshHubDay);setInterval(refreshHubDay,60000);}

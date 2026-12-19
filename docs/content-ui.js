@@ -8,6 +8,98 @@ function contentGroups(rows,key){
  }
  return [...groups.values()];
 }
+function renderAssetGroup(card,group,topic){
+ const heading=el('strong',topic?.title||group[0].title);
+ heading.style.cssText='display:block;font-size:16px;line-height:1.5;overflow-wrap:anywhere';
+ const links=el('div');
+ links.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
+ const info=el('details'),summary=el('summary','素材详情');
+ summary.style.cssText='padding:0;cursor:pointer;font-size:13px;color:#506b62';
+ info.style.cssText='border-top:1px solid #e1ebe6;padding-top:9px;margin-top:12px';
+ info.append(summary);
+ const draft=group.length>1&&data.drafts.find(d=>group.some(a=>a.url===d.imageSource)&&group.some(a=>a.url===d.videoSource)&&d.videoSource!==d.imageSource);
+ for(const item of group){
+  if(/^https?:\/\//i.test(item.url||'')){
+   const duration=item.title.match(/(\d+)分(\d+)秒/);
+   const time=duration?' · '+duration[1]+':'+duration[2].padStart(2,'0'):'';
+   const label=draft&&draft.imageSource===item.url?'打开封面':draft&&draft.videoSource===item.url?'打开成片'+time:'打开素材';
+   const link=el('a',label);
+   link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.title=item.title;
+   link.style.cssText='display:inline-flex;align-items:center;justify-content:center;background:#e9f5ee;border:1px solid #cfe5da;color:#135944;text-decoration:none;border-radius:8px;padding:8px 13px;font-size:14px;font-weight:600;line-height:1.5';
+   links.append(link);
+  }
+  const row=el('div');
+  if(item!==group[0])row.dataset.recordId=item.id;
+  row.style.cssText='padding:12px 0 4px;overflow-wrap:anywhere;font-size:14px';
+  if(group.length>1)row.append(el('strong',item.title));
+  for(const [name,label,type] of lists.assets.fields){
+   if(name==='title'||!item[name]?.length||type==='url')continue;
+   row.append(el('div',label+'：'+labelValue(type,item[name]),type==='area'?'content-note':'meta'));
+  }
+  renderWorkflow(row,'assets',item);
+  row.append(action('编辑素材',()=>openWorkflow('assets',item.id)));
+  const remove=action('删除',async()=>{
+   if(!confirm('将「'+item.title+'」移入素材回收区？'))return;
+   try{if(await saveCloud(CreatorReview.trashAsset(data,item.id,crypto.randomUUID(),new Date().toISOString())))render();}
+   catch(error){alert(error.message);}
+  },'asset-delete');
+  remove.style.cssText='position:static;margin-top:8px';
+  remove.dataset.dashboardAction='content-trash';
+  remove.setAttribute('aria-label','删除素材：'+item.title);
+  row.append(remove);info.append(row);
+ }
+ card.append(heading,links,info);
+}
+let hubPeriod='本周';
+function hubRange(period,day){
+ const start=new Date(day+'T00:00:00Z');
+ if(period==='本周')start.setUTCDate(start.getUTCDate()-(start.getUTCDay()+6)%7);
+ else if(period==='本月')start.setUTCDate(1);
+ else start.setUTCMonth(0,1);
+ const end=new Date(start);
+ if(period==='本周')end.setUTCDate(end.getUTCDate()+7);
+ else if(period==='本月')end.setUTCMonth(end.getUTCMonth()+1);
+ else end.setUTCFullYear(end.getUTCFullYear()+1);
+ return [start,end].map(d=>d.toISOString().slice(0,10));
+}
+function hubCounts(groups,topics,range){
+ const selected=topics.filter(t=>t.date>=range[0]&&t.date<range[1]);
+ const ids=new Set(selected.map(t=>t.id)),assets=new Set(selected.flatMap(t=>t.assets||[]));
+ return [groups.assets.filter(g=>g.some(a=>assets.has(a.id))).length,selected.length,
+  groups.drafts.filter(g=>g.some(d=>ids.has(d.topic))).length];
+}
+function renderHubChart(page,groups){
+ const chart=el('div'),head=el('div'),tabs=el('div'),bars=el('div');
+ chart.style.cssText='background:white;border:1px solid #d5e3dd;border-radius:14px;padding:16px;margin:12px 0 20px';
+ head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:15px';
+ tabs.style.cssText='display:flex;gap:3px;padding:3px;background:#eef4f1;border-radius:10px';
+ const periods=['本周','本月','本年'];
+ const buttons=periods.map(period=>action(period,()=>{hubPeriod=period;draw()}));
+ tabs.append(...buttons);head.append(el('strong','内容概览'),tabs);
+ const note=el('div','按选题计划日期统计，素材和稿件按组计数。','muted');
+ note.style.cssText='font-size:12px;margin-top:12px';
+ chart.append(head,bars,note);page.append(chart);
+ function draw(){
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date());
+  const counts=hubCounts(groups,data.topics,hubRange(hubPeriod,day));
+  buttons.forEach((b,i)=>{
+   const active=periods[i]===hubPeriod;
+   b.setAttribute('aria-pressed',String(active));
+   b.style.cssText='font-size:14px;cursor:pointer;border:none;border-radius:8px;padding:7px 13px;margin:0;'+(active?'background:#175b48;color:white':'background:transparent;color:#375e52');
+  });
+  bars.replaceChildren();
+  ['assets','topics','drafts'].forEach((key,i)=>{
+   const link=el('a'),track=el('span'),fill=el('span');
+   link.href='#content-'+key;
+   link.style.cssText='display:grid;grid-template-columns:5em 1fr minmax(2em,auto);gap:12px;align-items:center;text-decoration:none;color:#183d33;min-height:36px;font-size:14px';
+   track.style.cssText='height:12px;background:#eff4f2;border-radius:6px;overflow:hidden';
+   fill.style.cssText='display:block;height:100%;border-radius:6px;background:'+['#27775e','#5597a1','#ca8c39'][i]+';width:'+counts[i]*100/Math.max(1,...counts)+'%';
+   const value=el('strong',String(counts[i]));value.style.textAlign='right';
+   track.append(fill);link.append(el('span',lists[key].title),track,value);bars.append(link);
+  });
+ }
+ draw();
+}
 function renderContentHub(root){
  const pairs=new Map();
  for(const topic of data.topics){
@@ -21,7 +113,7 @@ function renderContentHub(root){
   drafts:contentGroups(data.drafts,d=>d.imageSource&&d.videoSource?JSON.stringify([d.imageSource,d.videoSource]):null)
  };
  const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
- const tools=el('div','','actions');for(const [k,title] of [['assets','素材库'],['topics','每周选题'],['drafts','内容制作']]){const link=el('a',title+' '+(groups[k]||data[k]).length);link.href='#content-'+k;tools.append(link);}page.append(tools);
+ renderHubChart(page,groups);
  const columns=el('div','','content-columns');page.append(columns);
  for(const list of ['assets','topics','drafts']){
   const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
@@ -51,18 +143,20 @@ function renderContentHub(root){
     tag.style.cssText+=';flex-shrink:0;cursor:pointer;border:0;padding:6px 10px;white-space:nowrap';
     card.append(el('span',first.title),tag);panel.append(card);continue;
    }
+   if(list==='assets'){
+    renderAssetGroup(card,group,pairs.get(first.id));panel.append(card);continue;
+   }
    const shared=group.length>1;
    if(shared){
-    const owner=list==='assets'?pairs.get(first.id):data.topics.find(t=>t.id===first.topic)||pairs.get(data.assets.find(a=>a.url===first.imageSource)?.id);
+    const owner=data.topics.find(t=>t.id===first.topic)||pairs.get(data.assets.find(a=>a.url===first.imageSource)?.id);
     card.append(el('strong',owner?.title||'共用素材'));
    }
    for(const item of group){
    const details=el('details');if(item!==first)details.dataset.recordId=item.id;
    if(shared)details.style.cssText='border-top:1px solid #e0ebe6;margin-top:12px;padding-top:10px';
    details.append(el('summary',item.title));card.append(details);
-   if(list==='assets'){const remove=action('删除',async()=>{if(!confirm('将「'+item.title+'」移入素材回收区？'))return;try{if(await saveCloud(CreatorReview.trashAsset(data,item.id,crypto.randomUUID(),new Date().toISOString())))render();}catch(error){alert(error.message);}},'asset-delete');if(shared)remove.style.position='static';remove.dataset.dashboardAction='content-trash';remove.setAttribute('aria-label','删除素材：'+item.title);(shared?details:card).append(remove);}
    if(list==='drafts')renderDraftLabels(card,item);
-   const assets=list==='assets'?[item]:item!==first?[]:[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',shared&&list==='assets'?(/封面/.test(a.title)?'打开封面':/成片/.test(a.title)?'打开成片':'打开素材'):a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';if(shared&&list==='drafts')card.insertBefore(link,details);else card.append(link);}
+   const assets=item!==first?[]:[{title:'图片素材',url:item.imageSource},{title:'视频素材',url:item.videoSource}];for(const a of assets){if(!/^https?:\/\//i.test(a.url||''))continue;const link=el('a',a.title+' · 打开素材');link.href=a.url;link.target='_blank';link.rel='noopener noreferrer';if(shared&&list==='drafts')card.insertBefore(link,details);else card.append(link);}
    for(const [name,label,type] of lists[list].fields){if(name==='title'||!item[name]?.length||type==='url')continue;details.append(el('div',label+'：'+labelValue(type,item[name]),type==='area'?'content-note':'meta'));}
    renderWorkflow(details,list,item);details.append(action('编辑'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list,item.id)));
 

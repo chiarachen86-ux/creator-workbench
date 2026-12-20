@@ -601,7 +601,7 @@ function renderLife(root){
     for(const c of follow)focus.append(el('div',(c.next<today?'逾期 '+c.next:'今天')+' · '+c.title,'workLine'))
     focus.append(action('查看客户详情',()=>openWorkflow('customers')))
    }
-   for(const t of w.pending.filter(x=>x.date===today))focus.append(el('div','今日选题 · '+t.title,'workLine'))
+   for(const t of w.pending.filter(x=>x.date===today))focus.append(el('div','今日待办 · '+t.title,'workLine'))
    const plan=model.areas['事业工作'].next
    if(plan)block('阶段计划 · 文字说明不计入待办',focus).append(el('p',plan))
    focus.append(el('small','按最近一次同步展示。日历时段已去重，不能确定实际工时。'))

@@ -337,7 +337,31 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
  }
  if(!pending.length)left.append(el('p','今天没有未完成的工作。'))
  const input=el('textarea','','wdgrow');input.dataset.dashboardInput='savings-return';input.rows=2;input.placeholder='新增工作，每行一项。默认全天，可在保存后指定时间。';input.setAttribute('aria-label','新增工作')
- const add=row();add.append(input,wdButton('保存待办',()=>store(false)));left.append(add)
+ const add=row();add.append(input,wdButton('保存待办',()=>store(false)),wdButton('安排到明天',saveTomorrow));left.append(add)
+ const tomorrow=new Date(end+28800000).toISOString().slice(0,10)
+ const upcoming=Object.values(model.weeks).flat().filter(t=>t.date===tomorrow&&!t.done&&/^事业工作[｜|]/.test(t.title))
+ if(upcoming.length){
+  const d=el('details');d.open=true;d.append(el('summary','明日待办 · '+tomorrow+' · '+upcoming.length+' 项'))
+  for(const t of upcoming)d.append(el('p',(t.deadline||'全天')+'　'+t.title.slice(5)))
+  left.append(d)
+ }
+ async function saveTomorrow(){
+  if(storageBusy()){msg.textContent='请先保存其他修改或等待云端检查完成。';return}
+  if(Date.now()<start||Date.now()>=end){msg.textContent='日期已变化，请刷新。';return}
+  const names=[...new Set(input.value.split(/\n/).map(t=>t.trim().replace(/^事业工作[｜|]/,'').trim()).filter(Boolean))]
+  if(!names.length){msg.textContent='请填写明天的待办。';return}
+  const next=structuredClone(model),week=CreatorWorkflow.weeklySummary(data,tomorrow).from
+  const bucket=next.weeks[week]??=[]
+  const existing=new Set(Object.values(next.weeks).flat().filter(t=>t.date===tomorrow).map(t=>t.title.replace(/^事业工作[｜|]/,'').trim()))
+  const fresh=names.filter(n=>!existing.has(n))
+  if(!fresh.length){msg.textContent='明天已有这些待办。';return}
+  for(const name of fresh)bucket.push({title:'事业工作｜'+name,date:tomorrow,done:false,deadline:'',alarm:false,sendToPhone:true})
+  if(await saveCloud({...data,lifeBoard:next})){
+   render()
+   const note=document.querySelector('.wdmsg')
+   if(note)note.textContent='已安排到明天，共新增 '+fresh.length+' 项全天待办。'
+  }else msg.textContent='未能保存，请查看云端提示。'
+ }
  const guide=el('details'),open=el('a','在 iPhone 运行「工作同步」')
  open.href='scriptable:///run?scriptName='+encodeURIComponent('工作同步')
  guide.append(el('summary','首次设置与手机执行'),el('p','① 在自己的 iPhone 安装 Scriptable。在提醒事项和日历中分别新建或确认个人 iCloud 下的「事业工作」。'),el('p','② 用 iPhone 的 Safari 登录此工作台，复制下方脚本。在 Scriptable 点 +，粘贴并命名为「工作同步」。保留原来的「人生同步 1」。'))

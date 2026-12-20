@@ -499,7 +499,11 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
    const date=m[1]==='-'?'':m[1],project=m[2],title='事业工作｜'+project+' · '+m[3]
    if(known.has(date+' '+title))continue
    const bucket=date?(next.weeks[CreatorWorkflow.weeklySummary(data,date).from]??=[]):(next.projectBacklog??=[])
-   bucket.push({date,project,title,done:false,deadline:'',alarm:false,sendToPhone:!!date})
+   const baseTitle=title.replace(/（\d+(?:\.\d+)?(?:分钟|小时)）$/,'')
+   const waiting=date?(next.projectBacklog||[]).find(t=>!t.done&&t.project===project&&t.title===title):null
+   const source=waiting||(date&&baseTitle!==title?(next.projectBacklog||[]).find(t=>!t.done&&t.project===project&&t.title===baseTitle):null)
+   if(source)next.projectBacklog.splice(next.projectBacklog.indexOf(source),1)
+   bucket.push({...source,date,project,title,done:false,deadline:'',alarm:false,sendToPhone:!!date})
    known.add(date+' '+title);count++
   }
   if(!count){planNote.textContent='这些任务已存在。';return}
@@ -507,7 +511,7 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   else planNote.textContent='保存失败，请查看云端提示。'
  })
  planNote.className='project-result'
- plans.append(el('p','每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。'),planInput,submitPlan)
+ plans.append(el('p','每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。同项目同名待安排任务会移到指定日期，可在末尾加（30分钟）等时长。'),planInput,submitPlan)
  focus.append(plans,planNote)
 
 }

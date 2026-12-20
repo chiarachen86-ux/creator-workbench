@@ -54,7 +54,6 @@ function renderSavingsBoard(root,model,today){
  }
  for(const r of s.active)product(list,r);
  if(s.history.length){const past=el('details');past.append(el('summary','历史到期记录 · '+s.history.length+' 条'));box.append(past);for(const r of s.history)product(past,r);}
- const rule=el('details');rule.append(el('summary','计算说明'),el('p','实际收入自动累加已到计划取出日、且已填写实际收益的产品。已到期但没有日期的记录计入累计收益，无法按月归档；未填收益不按0处理。本金和预计收益不计入实际收入。'),el('p','计划取出日统一使用已登记的计划、到期日期；旧记录中的日期继续兼容。预计收益按计划取出日归入对应区间，两个12个月区间不重复。每期日期与收益排期已合并在详情中。'),el('p','预计年收益率优先使用原表登记值，未登记时按预计收益、本金和周期作简单年化估算。实际收益率沿用原表年化口径：实际收益÷本金×365÷周期天数×100%。资料齐全时自动计算，手动填写的收益率优先保留。月均只是区间收益除以12，不代表每月一定到账；不假设新增本金、续存利率或复利。'));box.append(rule);
 }
 function renderSavingsImport(root){
  const area=el('details');area.append(el('summary','维护：合并36期更新'));root.append(area);

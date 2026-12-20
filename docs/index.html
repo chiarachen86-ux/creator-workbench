@@ -92,6 +92,21 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .workdesk details{font-size:14px;background:#f5f9f6;overflow-wrap:anywhere}.workdesk summary{cursor:pointer;font-weight:bold}.workdesk a{color:#156044}.workdesk p{margin:10px 0}
 @media(max-width:860px){.workdesk{grid-template-columns:1fr}.workdesk>div{padding:14px}}
 .workdesk .wdtask.wdstar{background:#fef6df;border-left:4px solid #c78720;padding:6px 10px;border-radius:8px}.workdesk .wdstar b{color:#754112}.workdesk .wdrow label[hidden]{display:none!important}
+
+#content-topics .topic-delete{font-size:13px;padding:5px 9px;color:#ac302b;background:#fff;border:1px solid #e9c5c0}
+#content-topics .topic-delete:hover{background:#fff0ed}
+.platform-tabs button[data-platform]:not([data-platform=""]),.tag[data-platform]:not([data-platform=""]){background:var(--platform-bg,#edf4ef);color:var(--platform-ink,#234837)}
+[data-platform="公众号"]{--platform-bg:#dcf9e8;--platform-ink:#006b39}
+[data-platform="小红书"]{--platform-bg:#ffe2e8;--platform-ink:#b6002c}
+[data-platform="闲鱼"]{--platform-bg:#ffea46;--platform-ink:#433600}
+[data-platform="抖音"]{--platform-bg:linear-gradient(110deg,#24e8ed 4px,#17171d 5px calc(100% - 5px),#ff2856 calc(100% - 4px));--platform-ink:white}
+[data-platform="视频号"]{--platform-bg:#ffe5c4;--platform-ink:#984400}
+[data-platform="TikTok" i]{--platform-bg:#aefff8;--platform-ink:#0b3337}
+[data-platform="Instagram" i]{--platform-bg:linear-gradient(115deg,#7132bc,#b11b74 54%,#bc401f);--platform-ink:white}
+[data-platform="YouTube" i]{--platform-bg:#da0010;--platform-ink:white}
+.platform-tabs button[data-platform].platform-selected{outline:2px solid #173e34;outline-offset:2px;box-shadow:none}
+.platform-tabs{padding:5px;gap:10px}
+#content-drafts .tag[data-platform]:not([data-platform=""]){background:var(--platform-bg,#edf4ef);color:var(--platform-ink,#234837)}
 </style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
@@ -100,9 +115,9 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
-<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261218-daily-board-1"></script>
-<script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=20261219-review7"></script>
-<script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=20261218-rate-5"></script>
+<script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261220-accounts2"></script>
+<script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=20261220-topics2"></script>
+<script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=20261220-clean"></script>
 <script>
 'use strict';
 const lists={
@@ -292,7 +307,7 @@ function workRows(model,apple,pending,today){
   r.task=t;r.done=!!t.done;r.time=t.deadline||''
  }
  for(const x of apple)if(x.group==='事业工作'&&x.kind==='提醒'&&(x.date===today||x.completed===today)){
-  const r=get(x.title);r.phone=x;r.done=!!(r.done||x.done)
+  const r=get(x.title);r.phone=x;r.done=!!x.done
  }
  for(const t of pending)if(t.date===today)get(t.title).topic=t
  return [...rows.values()]
@@ -316,7 +331,27 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
  const storageBusy=()=>dirty||unsavedPayload||cloudBusy||cloudChecking
  const statusText=()=>{const at=Math.max(+new Date(data.appleSync?.at||0)||0,data.workPhone?.at||0);return at?'上次手机回传 '+new Date(at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'尚未收到手机回传'}
  line.append(el('h2','今日待办'),el('small',today+'　待办 '+pending.length+'　完成 '+done.length))
- left.append(line)
+ const syncInfo=el('small',statusText())
+ syncInfo.className='phone-refresh-info'
+ syncInfo.setAttribute('role','status')
+ let changed=false
+ left.addEventListener('input',()=>{changed=true})
+ async function refreshPhone(calendar=false){
+  const info=calendar===true?calendarInfo:syncInfo
+  if(storageBusy()||edit||changed||input.value.trim()){info.textContent='请先保存修改或等待同步结束，再刷新。';return}
+  const before=data,previous=Math.max(+new Date(data.appleSync?.at||0)||0,data.workPhone?.at||0)
+  info.textContent='正在读取手机回传…'
+  await loadCloud({manual:true})
+  if(before===data){info.textContent='刷新未成功，仍显示原数据。请查看顶部云端提示。';return}
+  const note=document.querySelector(calendar===true?'.calendar-refresh-info':'.phone-refresh-info')
+  if(!note)return
+  const latest=Math.max(+new Date(data.appleSync?.at||0)||0,data.workPhone?.at||0)
+  note.textContent+=(latest>previous?' · 已更新手机状态':' · 暂无新回传，请在 iPhone 运行「人生同步 1」后再刷新')
+  const finished=document.querySelector('.workdesk .phone-done')
+  if(finished)finished.open=true
+ }
+ line.append(wdButton('刷新',refreshPhone))
+ left.append(line,syncInfo)
  const entries=[]
  for(const r of pending){
   const box=el('div','','wdtask'),top=row(),tools=row(),check=field('checkbox','同步 '+r.title),time=field('time',r.title+' 截止时间')
@@ -407,19 +442,36 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   }else msg.textContent='保存未成功，请查看顶部的同步提示。'
  }
  guide.className='wdguide'
- controls.append(wdButton('手动同步',()=>store(true),'primary'),wdButton('读取手机结果',()=>loadCloud({manual:true})))
+ controls.append(wdButton('手动同步',()=>store(true),'primary'),wdButton('读取手机结果',refreshPhone))
  left.append(controls,el('small','勾选后发送至手机队列。全天任务不设闹钟。'),msg,guide)
- if(done.length){const d=el('details');d.append(el('summary','已完成 · '+done.length));for(const x of done)d.append(el('p','✓ '+x.title));left.append(d)}
+ if(done.length){const d=el('details');d.className='phone-done';d.append(el('summary','已完成 · '+done.length));for(const x of done)d.append(el('p','✓ '+x.title));left.insertBefore(d,add)}
  const until=Math.min(Date.now(),end),timed=events.filter(e=>!e.free&&!e.deadline&&!e.allDay)
  const mins=workTime(timed,start,until)
- right.append(el('h2','工作日历'),el('small',statusText()),el('strong',format(mins),'wdtotal'),el('small','今天截至当前的日程覆盖时长 · 不含全天、空闲和截止标记，重叠只算一次。'))
+ const calendarInfo=el('small',statusText()),heading=row()
+ calendarInfo.className='calendar-refresh-info'
+ calendarInfo.setAttribute('role','status')
+ heading.append(el('h2','工作日历'),wdButton('刷新',()=>refreshPhone(true)))
+ right.append(heading,calendarInfo,el('strong',format(mins),'wdtotal'),el('small','今天截至当前的日程覆盖时长 · 不含全天、空闲和截止标记，重叠只算一次。'))
  const groups=[...new Set(timed.map(e=>e.group))].map(g=>[g,workTime(timed.filter(e=>e.group===g),start,until)]).sort((a,b)=>b[1]-a[1])
  for(const [g,n] of groups){const bar=el('progress'),l=row();bar.max=mins||1;bar.value=n;l.append(el('b',g,'wdgrow'),format(n));right.append(l,bar)}
  if(groups.length>1)right.append(el('small','各日历单独计时，合计时去重。'))
  if(!timed.length)right.append(el('p','没有定时日程记录。请在 iPhone 运行「工作同步」回传今天的工作日历。'))
- for(const e of timed){const l=row();l.append(el('small',clock(Math.max(start,e.start))+' – '+(e.end>=end?'24:00':clock(e.end))),el('b',e.title,'wdgrow'),el('small',e.start>until?'未开始':e.end>until?'进行中':format(workTime([e],start,end))));right.append(l)}
+ const reminders=apple.filter(x=>x.kind==='提醒'&&(x.date===today||x.completed===today))
+ function completion(e){
+  const matches=reminders.filter(x=>x.group===e.group&&x.title.trim()===e.title.trim())
+  return matches.length===1?(matches[0].done?'已完成':'未完成'):'未确认'
+ }
  const full=apple.filter(x=>x.kind==='日程'&&x.allDay&&x.start<end&&x.end>start)
- if(full.length){const d=el('details');d.append(el('summary','全天日程 · '+full.length));full.forEach(x=>d.append(el('p',x.title)));right.append(d)}
+ const all=[...timed,...full]
+ if(all.length){
+  right.append(el('b',['已完成','未完成','未确认'].map(k=>k+' '+all.filter(e=>completion(e)===k).length).join('　')))
+  right.append(el('small','按同分组的同名提醒判断完成情况，无法唯一匹配时标为未确认。'))
+ }
+ for(const e of timed){
+  const l=row(),duration=e.start>until?'未开始':(e.end>until?'进行中 · ':'')+format(workTime([e],start,until))
+  l.append(el('small',clock(Math.max(start,e.start))+' – '+(e.end>=end?'24:00':clock(e.end))),el('b',e.title,'wdgrow'),el('small',duration+' · '+completion(e)));right.append(l)
+ }
+ if(full.length){const d=el('details');d.open=true;d.append(el('summary','全天日程 · '+full.length));full.forEach(x=>d.append(el('p',x.title+' · '+completion(x))));right.append(d)}
  desk.append(left,right);focus.append(desk)
 }
 
@@ -745,9 +797,7 @@ function renderLife(root){
     focus.append(action('查看客户详情',()=>openWorkflow('customers')))
    }
 
-   const plan=model.areas['事业工作'].next
-   if(plan)block('阶段计划 · 文字说明不计入待办',focus).append(el('p',plan))
-   focus.append(el('small','日程只能反映日历安排，实际用时以记录为准。'))
+
  }
  function refresh(){
  drawDay();homeRefresh();renderChart();workFocus()
@@ -862,6 +912,29 @@ function render(){
      card.append(content);
    }else card.append(el('h3',item.title));
    for(const [name,label,type] of spec.fields){
+     if(tab==='customers'&&name==='status'){
+       const line=el('label','阶段 · ','meta'),select=el('select'),note=el('small')
+       select.dataset.dashboardInput='draft-account'
+       select.setAttribute('aria-label','客户阶段：'+item.title)
+       select.style.width='auto'
+       note.setAttribute('role','status')
+       const original=item.status||''
+       for(const value of new Set([original,...type]))select.add(new Option(value||'请选择阶段',value))
+       select.value=original
+       select.onchange=async()=>{
+         if(cloudBusy||cloudChecking||dirty||unsavedPayload||edit){select.value=original;note.textContent='请先处理未保存的修改或等待同步结束。';return}
+         const status=select.value
+         note.textContent='保存中…'
+         const customers=data.customers.map(c=>c.id===item.id?{...c,status}:c)
+         if(await saveCloud({...data,customers})){
+           render()
+           const current=[...by('main').querySelectorAll('select')].find(x=>x.dataset.customerId===String(item.id))
+           if(current){current.nextElementSibling.textContent=' 已保存'}
+         }else{select.value=original;note.textContent='未保存，请查看云端提示。'}
+       }
+       select.dataset.customerId=item.id
+       line.append(select,note);content.append(line);continue
+     }
      if(name==='title'||!item[name]?.length||(compact&&type==='url'))continue;
      const line=el('div',label+' · ','meta');
      if(type==='url'&&/^https?:\/\//i.test(item[name])){const link=el('a',item[name]);link.href=item[name];link.target='_blank';link.rel='noopener noreferrer';line.append(link)}

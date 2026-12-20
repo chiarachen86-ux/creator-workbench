@@ -76,7 +76,7 @@ function renderHubChart(page,groups){
  const periods=['本周','本月','本年'];
  const buttons=periods.map(period=>action(period,()=>{hubPeriod=period;draw()}));
  tabs.append(...buttons);head.append(el('strong','内容概览'),tabs);
- const note=el('div','按选题计划日期统计，素材和稿件按组计数。','muted');
+ const note=el('div','每周目标为 2 个选题、2 个内容。按选题计划日期统计，内容按稿件组计数。','muted');
  note.style.cssText='font-size:12px;margin-top:12px';
  chart.append(head,bars,note);page.append(chart);
  function draw(){
@@ -93,12 +93,94 @@ function renderHubChart(page,groups){
    link.href='#content-'+key;
    link.style.cssText='display:grid;grid-template-columns:5em 1fr minmax(2em,auto);gap:12px;align-items:center;text-decoration:none;color:#183d33;min-height:36px;font-size:14px';
    track.style.cssText='height:12px;background:#eff4f2;border-radius:6px;overflow:hidden';
-   fill.style.cssText='display:block;height:100%;border-radius:6px;background:'+['#27775e','#5597a1','#ca8c39'][i]+';width:'+counts[i]*100/Math.max(1,...counts)+'%';
-   const value=el('strong',String(counts[i]));value.style.textAlign='right';
+   const goal=hubPeriod==='本周'&&i>0;
+   fill.style.cssText='display:block;height:100%;border-radius:6px;background:'+['#27775e','#5597a1','#ca8c39'][i]+';width:'+Math.min(100,counts[i]*100/(goal?2:Math.max(1,...counts)))+'%';
+   const value=el('strong',String(counts[i])+(goal?' / 2':''));value.style.textAlign='right';
    track.append(fill);link.append(el('span',lists[key].title),track,value);bars.append(link);
   });
  }
  draw();
+}
+function topicControl(label,fn,cls){
+ const button=action(label,fn,cls)
+ button.dataset.dashboardAction='content-trash'
+ return button
+}
+function topicDialog(record){
+ const dlg=el('dialog'),form=el('form'),note=el('p','','muted')
+ dlg.style.cssText='width:min(420px,94vw);border:1px solid #c9dfd4;border-radius:16px;padding:24px'
+ dlg.append(form);document.body.append(dlg)
+ dlg.onclose=()=>dlg.remove()
+ const title=el('input'),date=el('input')
+ form.append(el('h3',record?'删除选题':'新增选题'))
+ if(record)form.append(el('p',record.title),el('p','移入选题回收区，保留已保存的工作待办和关联稿件。'))
+ else {
+  title.required=true;title.maxLength=250;date.type='date';date.required=true
+  date.value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
+  for(const [name,input] of [['选题名称',title],['计划日期',date]]){
+   const label=el('label',name);label.append(input);form.append(label)
+  }
+ }
+ const ok=el('button',record?'确认删除':'保存选题','primary')
+ ok.type='submit';form.append(note,action('取消',()=>dlg.close()),ok)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(ok.disabled||dirty||unsavedPayload||cloudBusy){note.textContent='请先处理尚未保存的修改。';return}
+  let next
+  if(record){
+   if(!data.topics.includes(record)){note.textContent='记录已更新，请重新打开。';return}
+   next={...data,topics:data.topics.filter(t=>t.id!==record.id),topicArchive:[...(data.topicArchive||[]),{record,at:Date.now()}]}
+  }else{
+   const name=title.value.trim()
+   if(!name||data.topics.some(t=>t.title.trim()===name&&t.date===date.value)){note.textContent='请输入选题名称，同日同名选题只需添加一次。';return}
+   next={...data,topics:[{id:crypto.randomUUID(),title:name,date:date.value,assets:[],notes:''},...data.topics]}
+  }
+  ok.disabled=true
+  try{if(await saveCloud(next)){dlg.close();render()}else note.textContent='未保存，请查看顶部云端提示。'}finally{ok.disabled=false}
+ }
+ dlg.showModal()
+}
+function topicRecovery(panel){
+ const entries=data.topicArchive||[]
+ if(!entries.length)return
+ const details=el('details');details.append(el('summary','选题回收区 · '+entries.length))
+ for(const entry of entries){
+  const line=el('div','','lifeRow')
+  const restore=topicControl('恢复',async()=>{
+   const t=entry.record
+   if(dirty||unsavedPayload||cloudBusy||data.topics.some(x=>x.id===t.id||x.title===t.title&&x.date===t.date)){alert('请先核对同名选题或未保存的修改。');return}
+   if(await saveCloud({...data,topics:[t,...data.topics],topicArchive:entries.filter(x=>x!==entry)}))render()
+  })
+  line.append(el('span',entry.record.title),restore);details.append(line)
+ }
+ panel.append(details)
+}
+function unifyYoutube(db,account){
+ const yt=t=>String(t.platform||'').trim().toLowerCase()==='youtube'
+ const replace=t=>yt(t)?{...t,platform:'YouTube',account}:t
+ const drafts=db.drafts.map(d=>{
+  let next=d
+  if(Array.isArray(d.publicationTargets))next={...d,publicationTargets:d.publicationTargets.map(replace)}
+  if((d.publishPlatform||'').toLowerCase()==='youtube'){
+   next={...next,publishPlatform:'YouTube',publishAccount:account}
+   if(!next.publicationTargets?.some(yt))next.publicationTargets=[...(next.publicationTargets||[]),{platform:'YouTube',account}]
+  }
+  return next
+ })
+ return {...db,drafts,posts:db.posts.map(replace),accountOptions:[...(db.accountOptions||[]).filter(x=>!yt(x)),{platform:'YouTube',account}],youtubeDefault:account}
+}
+function youtubeDialog(){
+ const dlg=el('dialog'),form=el('form'),input=el('input'),label=el('label','YouTube 统一账号'),ok=el('button','确认统一','primary'),note=el('p')
+ input.required=true;input.value=data.youtubeDefault||'';label.append(input);ok.type='submit'
+ form.append(el('h3','统一 YouTube 账号'),label,el('p','同步修改工作台中的 YouTube 帖子、稿件发布目标和默认账号，不更改平台本身。'),note,action('取消',()=>dlg.close()),ok)
+ dlg.append(form);document.body.append(dlg);dlg.onclose=()=>dlg.remove()
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  if(!input.value.trim()||dirty||unsavedPayload||cloudBusy){note.textContent='请填写账号并确认没有未保存的修改。';return}
+  ok.disabled=true
+  try{if(await saveCloud(unifyYoutube(data,input.value.trim()))){dlg.close();render()}else note.textContent='保存未成功，请查看顶部提示。'}finally{ok.disabled=false}
+ }
+ dlg.showModal()
 }
 function renderContentHub(root){
  const pairs=new Map();
@@ -114,9 +196,10 @@ function renderContentHub(root){
  };
  const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
  renderHubChart(page,groups);hubReminders(page);
+ page.append(topicControl(data.youtubeDefault?'YouTube · '+data.youtubeDefault:'统一 YouTube 账号',youtubeDialog));
  const columns=el('div','','content-columns');page.append(columns);
  for(const list of ['assets','topics','drafts']){
-  const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
+  const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),list==='topics'?topicControl('＋ 新增选题',()=>topicDialog(null),'primary'):action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
   let rows=data[list];if(list==='topics'){rows=rows.slice().sort((a,b)=>Number(CreatorWorkflow.topicProgress(data,a).published)-Number(CreatorWorkflow.topicProgress(data,b).published));}
   if(!rows.length)panel.append(el('p','暂无记录。','muted'));
   for(const group of groups[list]||rows.map(row=>[row])){
@@ -141,7 +224,10 @@ function renderContentHub(root){
     tag.style.cssText=done?'background:#dcfce7;color:#166534':'background:#fff2c5;color:#854d0e';
     card.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px';
     tag.style.cssText+=';flex-shrink:0;cursor:pointer;border:0;padding:6px 10px;white-space:nowrap';
-    card.append(el('span',first.title),tag);panel.append(card);continue;
+    const remove=topicControl('删除',()=>topicDialog(first),'topic-delete')
+    remove.setAttribute('aria-label','删除选题：'+first.title)
+    const name=el('span',first.title);name.style.cssText='flex:1;min-width:70px;overflow-wrap:anywhere'
+    card.style.flexWrap='wrap';card.append(name,tag,remove);panel.append(card);continue;
    }
    if(list==='assets'){
     renderAssetGroup(card,group,pairs.get(first.id));panel.append(card);continue;
@@ -149,6 +235,7 @@ function renderContentHub(root){
    hubDraftCard(card,group,pairs);
    panel.append(card);
   }
+  if(list==='topics')topicRecovery(panel);
   if(list==='assets'&&(data.contentTrash||[]).some(t=>t.type==='assets')){const trash=el('details');trash.append(el('summary','素材回收区'));for(const entry of data.contentTrash.filter(t=>t.type==='assets')){const line=el('div');line.append(el('p',entry.record.title));const restore=action('恢复',async()=>{try{if(await saveCloud(CreatorReview.restoreAsset(data,entry.id)))render();}catch(error){alert(error.message);}});restore.dataset.dashboardAction='content-trash';restore.setAttribute('aria-label','恢复素材：'+entry.record.title);line.append(restore);trash.append(line);}panel.append(trash);}
  }
 }
@@ -296,7 +383,7 @@ function hubControls(card,draft,row){
   function options(){
    select.replaceChildren(new Option('选择账号',''));
    for(const v of new Set([...CreatorWorkflow.accountOptions(data,platform),source.account].filter(Boolean)))select.add(new Option(v,v));
-   select.add(new Option('＋ 新账号','__new__'));select.value=source.account||'';select.disabled=!platform;
+   select.add(new Option('＋ 新账号','__new__'));select.value=(platform==='YouTube'&&data.youtubeDefault)||source.account||'';select.disabled=!platform;
   }
   options();
   const update=(account,toggle)=>hubWrite(()=>hubUpdate(data,draft,row,platform,account,toggle,new Date()));

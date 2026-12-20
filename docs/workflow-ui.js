@@ -5,7 +5,7 @@ function populateAccountSelect(control,platform,value=''){
   const options=CreatorWorkflow.accountOptions(data,platform);
   if(value&&!options.includes(value))options.push(value);
   for(const account of options)control.add(new Option(account,account));
-  control.value=value;control.disabled=!platform;
+  control.value=(platform==='YouTube'&&data.youtubeDefault)||value;control.disabled=!platform;
 }
 function openAccountManager(){
   let dialog=by('account-manager');if(!dialog){dialog=el('dialog','','daily-desk');dialog.id='account-manager';document.body.append(dialog);}

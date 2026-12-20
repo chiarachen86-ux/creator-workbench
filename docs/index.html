@@ -473,6 +473,43 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
  }
  if(full.length){const d=el('details');d.open=true;d.append(el('summary','全天日程 · '+full.length));full.forEach(x=>d.append(el('p',x.title+' · '+completion(x))));right.append(d)}
  desk.append(left,right);focus.append(desk)
+ const plans=el('details'),planInput=el('textarea'),planNote=el('p')
+ plans.append(el('summary','工作项目 · 批量排期'))
+ planInput.rows=5;planInput.style.width='100%';planInput.dataset.dashboardInput='savings-return'
+ planInput.setAttribute('aria-label','项目排期')
+ planInput.placeholder='每行一项：日期 项目名称 任务内容。日期格式 YYYY-MM-DD，未定日期填 -'
+ planNote.setAttribute('role','status')
+ const tasks=Object.values(model.weeks).flat().filter(t=>t.project)
+ const backlog=model.projectBacklog||[]
+ const projects=new Set([...tasks,...backlog].map(t=>t.project))
+ for(const project of projects){
+  const group=el('details'),items=[...tasks,...backlog].filter(t=>t.project===project).sort((a,b)=>a.date.localeCompare(b.date))
+  const complete=t=>t.date===today?!!records.find(r=>r.task===t)?.done:t.done
+  group.append(el('summary',project+' · 已完成 '+items.filter(complete).length+' / '+items.length))
+  for(const t of items)group.append(el('p',(complete(t)?'✓ ':'')+(t.date||'待安排')+'　'+t.title.slice(5+project.length+3)))
+  focus.append(group)
+ }
+ const submitPlan=wdButton('保存项目排期',async()=>{
+  if(storageBusy()||edit||input.value.trim()){planNote.textContent='请先保存其他修改或等待同步结束。';return}
+  const next=structuredClone(model),known=new Set([...Object.values(next.weeks).flat(),...(next.projectBacklog||[])].map(t=>t.date+' '+t.title))
+  let count=0
+  for(const line of planInput.value.trim().split(/\n/)){
+   const m=line.trim().match(/^(\d{4}-\d{2}-\d{2}|-)\s+(\S+)\s+(.+)$/)
+   if(!m||m[1]!=='-'&&(m[1]<today||!Number.isFinite(Date.parse(m[1]))||new Date(m[1]).toISOString().slice(0,10)!==m[1])){planNote.textContent='请检查日期、项目和任务：'+line;return}
+   const date=m[1]==='-'?'':m[1],project=m[2],title='事业工作｜'+project+' · '+m[3]
+   if(known.has(date+' '+title))continue
+   const bucket=date?(next.weeks[CreatorWorkflow.weeklySummary(data,date).from]??=[]):(next.projectBacklog??=[])
+   bucket.push({date,project,title,done:false,deadline:'',alarm:false,sendToPhone:!!date})
+   known.add(date+' '+title);count++
+  }
+  if(!count){planNote.textContent='这些任务已存在。';return}
+  if(await saveCloud({...data,lifeBoard:next})){render();const note=document.querySelector('.project-result');if(note)note.textContent='已保存 '+count+' 项任务'}
+  else planNote.textContent='保存失败，请查看云端提示。'
+ })
+ planNote.className='project-result'
+ plans.append(el('p','每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。'),planInput,submitPlan)
+ focus.append(plans,planNote)
+
 }
 
 function renderLife(root){

@@ -940,23 +940,85 @@ function renderPersonalList(root,key){
   if(await saveCloud({...data,personalLists:{...data.personalLists,[key]:list}})){render();return true}
   note.textContent='保存失败，请查看云端提示。'
  }
- const add=action('新增',()=>{
-  const title=entry.value.trim()
-  if(!title||items.some(t=>t.title===title)){note.textContent=title?'清单中已有此项':'请填写内容';return}
-  save([...items,{title,done:false}])
- },'primary')
+ const add=action('新增',()=>{},'primary')
  add.dataset.dashboardAction='savings-return'
  entry.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add.click()}}
  line.append(entry,add)
  box.append(el('p',doneLabel+' '+done+' / '+items.length+'　剩余 '+(items.length-done)),progress,line,note)
- if(!items.length)box.append(el('p','清单为空，添加第一项后即可勾选。'))
- for(const t of [...items].sort((a,b)=>Number(a.done)-Number(b.done))){
-  const row=el('label','','lifeRow'),check=el('input'),name=el('span',t.title)
-  check.type='checkbox';check.checked=t.done;check.dataset.dashboardInput='savings-return';check.style.width='auto'
-  if(t.done)name.style.textDecoration='line-through'
-  check.onchange=async()=>{if(!await save(items.map(x=>x===t?{...x,done:check.checked}:x)))check.checked=t.done}
-  row.append(check,name);box.append(row)
+ const draft=structuredClone(items),batch=el('details'),input=el('textarea')
+ const control=(tag,label,value)=>{
+  const field=el(tag)
+  field.dataset.dashboardInput='savings-return';field.setAttribute('aria-label',label);field.value=value||''
+  field.style.cssText='min-width:0;width:100%;padding:8px'
+  return field
  }
+ const button=(title,run)=>{
+  const btn=action(title,run,'primary');btn.dataset.dashboardAction='savings-return';return btn
+ }
+ let modified=false
+ const change=()=>{modified=true;note.textContent='有修改待保存'}
+ const validLink=value=>{try{return ['https:','http:'].includes(new URL(value).protocol)}catch{return false}}
+ const commit=async list=>{
+  if(list.some(t=>t.link&&!validLink(t.link))){note.textContent='请填写完整的网页链接';return}
+  if(list.some(t=>t.price&&!/^\d+(\.\d{1,2})?$/.test(t.price))){note.textContent='价格请填非负金额，最多两位小数';return}
+  return save(list)
+ }
+ const qty=control('input','新增数量','')
+ qty.placeholder='数量';qty.style.width='100px'
+ entry.placeholder=buy?'采购物品':'待产事项'
+ add.onclick=()=>{
+  const title=entry.value.trim()
+  if(!title||draft.some(t=>t.title===title)){note.textContent=title?'清单中已有此项':'请填写内容';return}
+  commit([...draft,{title,qty:qty.value.trim(),done:false}])
+ }
+ line.insertBefore(qty,add)
+ input.dataset.dashboardInput='savings-return';input.setAttribute('aria-label','批量清单内容')
+ input.rows=6;input.style.width='100%'
+ batch.append(el('summary','批量添加'),el('p','每行一项，依次填写分类、物品、数量、备注，用竖线 | 分隔。'),input,button('保存批量清单',()=>{
+  const list=[...draft]
+  for(const row of input.value.split(/\n/).filter(s=>s.trim())){
+   const [group,title,qty='',remark='']=row.split('|').map(x=>x.trim())
+   if(!title||!group){note.textContent='请核对分类和物品名称';return}
+   if(!list.some(t=>t.title===title))list.push({group,title,qty,remark,done:false})
+  }
+  if(list.length===draft.length){note.textContent='没有新增物品';return}
+  commit(list)
+ }))
+ box.append(batch)
+ if(!items.length){box.append(el('p','清单为空，添加第一项后即可勾选。'));return}
+ const style=el('style')
+ style.textContent='.kitRow{display:grid;grid-template-columns:minmax(145px,1.45fr) minmax(100px,1fr) minmax(80px,.6fr) minmax(125px,1.2fr);gap:10px;padding:10px 0;align-items:center;border-bottom:1px solid #d9e8e1}.kitRow label{display:flex;align-items:center;gap:8px;margin:0}.kitRow small{display:block}.kitRow .kitLink{display:flex;align-items:center;gap:5px}.kitRow a{white-space:nowrap}.kitRow input[type=checkbox]{width:18px;flex:none}.kitBar{position:sticky;top:0;background:white;padding:8px 0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:620px){.kitRow{grid-template-columns:1fr 1fr}.kitRow>div:first-child,.kitLink{grid-column:1/-1}.kitRow.kitHead{display:none}}'
+ const bar=el('div','','kitBar'),saveEdits=button('保存清单修改',()=>commit(draft))
+ bar.append(saveEdits,note);box.append(style,bar)
+ for(const group of new Set(draft.map(t=>t.group||'其他'))){
+  const groupItems=draft.filter(t=>(t.group||'其他')===group)
+  box.append(el('h3',group+' · '+groupItems.filter(t=>t.done).length+' / '+groupItems.length))
+  const header=el('div','','kitRow kitHead')
+  for(const title of ['物品','数量','价格（元）','购买链接'])header.append(el('b',title))
+  box.append(header)
+  for(const t of groupItems){
+   const row=el('div','','kitRow'),desc=el('div'),label=el('label'),check=control('input',t.title,''),name=el('span',t.title)
+   check.type='checkbox';check.checked=t.done;check.style.width='18px'
+   if(t.done)name.style.textDecoration='line-through'
+   check.onchange=async()=>{t.done=check.checked;if(modified){change();return}if(!await commit(draft)){check.checked=t.done=!check.checked}}
+   label.append(check,name);desc.append(label);if(t.remark)desc.append(el('small',t.remark))
+   row.append(desc)
+   for(const [k,text] of [['qty','数量'],['price','价格（元）'],['link','购买链接']]){
+    const field=control('input',t.title+' '+text,t[k])
+    field.placeholder=text
+    if(k==='price')field.inputMode='decimal'
+    field.oninput=()=>{t[k]=field.value.trim();change()}
+    if(k==='link'){
+     const linkBox=el('div','','kitLink'),a=el('a','打开')
+     a.target='_blank';a.rel='noopener noreferrer'
+     const update=()=>{a.hidden=!validLink(t.link);if(!a.hidden)a.href=t.link;else a.removeAttribute('href')}
+     field.addEventListener('input',update);update();linkBox.append(field,a);row.append(linkBox)
+    }else row.append(field)
+   }
+   box.append(row)
+  }
+ }
+
 }
 function render(){
  if(tab==='life')tab='daily';

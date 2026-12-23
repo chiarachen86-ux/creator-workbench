@@ -498,6 +498,24 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
  planInput.placeholder='每行一项：日期 项目名称 任务内容。日期格式 YYYY-MM-DD，未定日期填 -'
  planNote.setAttribute('role','status')
  for(const rule of model.dailyWork||[])focus.append(el('p','每日工作 · '+rule.time+' '+rule.title+'（'+rule.start+' 起）'))
+ const family=Object.values(model.weeks).flat().filter(t=>t.area==='家庭生活'&&!t.done).sort((a,b)=>a.date.localeCompare(b.date))
+ if(family.length){
+  const panel=el('details')
+  panel.open=family.some(t=>t.date<=today)
+  panel.append(el('summary','家庭生活 · 待办 '+family.length))
+  for(const t of family){
+   const line=row()
+   line.append(el('span',t.date+' 全天 · '+t.title.slice(5)),wdButton('标记完成',async()=>{
+    if(storageBusy()||edit||changed){planNote.textContent='请先保存修改或等待同步结束。';return}
+    const next=structuredClone(model)
+    const item=Object.values(next.weeks).flat().find(x=>x.date===t.date&&x.title===t.title)
+    item.done=true
+    if(await saveCloud({...data,lifeBoard:next}))render()
+   }))
+   panel.append(line)
+  }
+  focus.append(panel)
+ }
  const tasks=Object.values(model.weeks).flat().filter(t=>t.project)
  const backlog=model.projectBacklog||[]
  const projects=new Set([...tasks,...backlog].map(t=>t.project))
@@ -522,9 +540,13 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
    }
    const m=line.trim().match(/^(\d{4}-\d{2}-\d{2}|-)\s+(\S+)\s+(.+)$/)
    if(!m||m[1]!=='-'&&(m[1]<today||!Number.isFinite(Date.parse(m[1]))||new Date(m[1]).toISOString().slice(0,10)!==m[1])){planNote.textContent='请检查日期、项目和任务：'+line;return}
-   const date=m[1]==='-'?'':m[1],project=m[2],title='事业工作｜'+project+' · '+m[3]
+   const date=m[1]==='-'?'':m[1],project=m[2],isFamily=date&&project==='家庭生活',title=isFamily?'家庭生活｜'+m[3]:'事业工作｜'+project+' · '+m[3]
    if(known.has(date+' '+title))continue
    const bucket=date?(next.weeks[CreatorWorkflow.weeklySummary(data,date).from]??=[]):(next.projectBacklog??=[])
+   if(isFamily){
+    bucket.push({title,date,area:project,done:false,alarm:false,sendToPhone:false})
+    known.add(date+' '+title);count++;continue
+   }
    const baseTitle=title.replace(/（\d+(?:\.\d+)?(?:分钟|小时)）$/,'')
    const waiting=date?(next.projectBacklog||[]).find(t=>!t.done&&t.project===project&&t.title===title):null
    const source=waiting||(date&&baseTitle!==title?(next.projectBacklog||[]).find(t=>!t.done&&t.project===project&&t.title===baseTitle):null)
@@ -537,7 +559,7 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   else planNote.textContent='保存失败，请查看云端提示。'
  })
  planNote.className='project-result'
- plans.append(el('p','每日工作格式为「每日 09:00 任务名」。单次任务每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。同项目同名待安排任务会移到指定日期，可在末尾加（30分钟）等时长。'),planInput,submitPlan)
+ plans.append(el('p','每日工作格式为「每日 09:00 任务名」。家庭事项填写「日期 家庭生活 任务名」。单次任务每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。同项目同名待安排任务会移到指定日期，可在末尾加（30分钟）等时长。'),planInput,submitPlan)
  focus.append(plans,planNote)
 
 }

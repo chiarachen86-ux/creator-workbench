@@ -944,7 +944,8 @@ function renderPersonalList(root,key){
  add.dataset.dashboardAction='savings-return'
  entry.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add.click()}}
  line.append(entry,add)
- box.append(el('p',doneLabel+' '+done+' / '+items.length+'　剩余 '+(items.length-done)),progress,line,note)
+ const overview=el('p','总进度 '+done+' / '+items.length)
+ box.append(overview,progress,line,note)
  const draft=structuredClone(items),batch=el('details'),input=el('textarea')
  const control=(tag,label,value)=>{
   const field=el(tag)
@@ -959,6 +960,7 @@ function renderPersonalList(root,key){
  const change=()=>{modified=true;note.textContent='有修改待保存'}
  const validLink=value=>{try{return ['https:','http:'].includes(new URL(value).protocol)}catch{return false}}
  const commit=async list=>{
+  if(list.some(t=>!t.title)||new Set(list.map(t=>t.title)).size!==list.length){note.textContent='请检查空白或重复物品名称';return}
   if(list.some(t=>t.link&&!validLink(t.link))){note.textContent='请填写完整的网页链接';return}
   if(list.some(t=>t.price&&!/^\d+(\.\d{1,2})?$/.test(t.price))){note.textContent='价格请填非负金额，最多两位小数';return}
   return save(list)
@@ -996,37 +998,80 @@ function renderPersonalList(root,key){
  box.append(batch)
  if(!items.length){box.append(el('p','清单为空，添加第一项后即可勾选。'));return}
  const style=el('style')
- style.textContent='.kitRow{display:grid;grid-template-columns:minmax(145px,1.45fr) minmax(100px,1fr) minmax(80px,.6fr) minmax(125px,1.2fr);gap:10px;padding:10px 0;align-items:center;border-bottom:1px solid #d9e8e1}.kitRow label{display:flex;align-items:center;gap:8px;margin:0}.kitRow small{display:block}.kitRow .kitLink{display:flex;align-items:center;gap:5px}.kitRow a{white-space:nowrap}.kitRow input[type=checkbox]{width:18px;flex:none}.kitBar{position:sticky;top:0;background:white;padding:8px 0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap}@media(max-width:620px){.kitRow{grid-template-columns:1fr 1fr}.kitRow>div:first-child,.kitLink{grid-column:1/-1}.kitRow.kitHead{display:none}}'
- const bar=el('div','','kitBar'),saveEdits=button('保存清单修改',()=>commit(draft))
- bar.append(saveEdits,note);box.append(style,bar)
+ style.textContent=`
+ .kitScroll{overflow:auto;max-height:68vh;border:1px solid #d3e5df;border-radius:12px}
+ .kitScroll table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:1030px}
+ .kitScroll th,.kitScroll td{background:white;border:0;border-bottom:1px solid #e4efea;padding:7px 5px;text-align:left;vertical-align:middle}
+ .kitScroll thead th{position:sticky;top:0;background:#175845;color:white;z-index:2;padding:12px 8px}
+ .kitScroll tbody th{position:sticky;left:0;z-index:1}
+ .kitScroll thead th:first-child{left:0;z-index:3}
+ .kitScroll .kitGroup th{background:#e9f4ef;padding:10px;color:#125440}
+ .kitScroll input,.kitScroll textarea,.kitScroll select{margin:0;font-size:14px;border:1px solid transparent;background:#f7faf9;border-radius:6px}
+ .kitScroll textarea{resize:vertical;display:block;line-height:1.45}
+ .kitScroll :is(input,textarea,select):focus{border-color:#167059;background:white}
+ .kitScroll select{background:#fff2cb;color:#834910;font-weight:600}
+ .kitScroll .ready select{background:#d9f6e4;color:#125440}
+ .kitOps,.kitUrl{display:flex;align-items:center;gap:8px}.kitOps{flex-wrap:wrap;margin:12px 0}.kitUrl a{white-space:nowrap}
+ `
+ const wrap=el('div','','kitScroll'),table=el('table'),head=el('thead'),header=el('tr'),bar=el('div','','kitOps')
+ table.setAttribute('aria-label',personalLists[key]+'明细')
+ const summary=el('strong')
+ bar.append(summary,button('保存清单修改',()=>commit(draft)),note)
+ box.append(style,bar,wrap);wrap.append(table);table.append(head);head.append(header)
+ for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',12],['推荐款与备注',34],['购买链接',17]]){
+  const h=el('th',label);h.scope='col';h.style.width=width+'%';header.append(h)
+ }
+ const isDoc=t=>t.group==='入院证件'
+ const counts=[]
+ function updateProgress(){
+  const products=draft.filter(t=>!isDoc(t)),bought=products.filter(t=>t.done).length
+  const docs=draft.filter(isDoc)
+  summary.textContent='待准备 '+(products.length-bought)+'　已购买 '+bought+' / '+products.length+(docs.length?'　证件已备齐 '+docs.filter(t=>t.done).length+' / '+docs.length:'')
+  progress.value=draft.filter(t=>t.done).length
+  overview.textContent='总进度 '+progress.value+' / '+draft.length+'　'+Math.round(progress.value/draft.length*100)+'%'
+  for(const fn of counts)fn()
+ }
  for(const group of new Set(draft.map(t=>t.group||'其他'))){
   const groupItems=draft.filter(t=>(t.group||'其他')===group)
-  box.append(el('h3',group+' · '+groupItems.filter(t=>t.done).length+' / '+groupItems.length))
-  const header=el('div','','kitRow kitHead')
-  for(const title of ['物品','数量','参考单价（元）','购买链接'])header.append(el('b',title))
-  box.append(header)
+  const body=el('tbody'),section=el('tr','','kitGroup'),title=el('th')
+  title.colSpan=6;title.scope='rowgroup';section.append(title);body.append(section);table.append(body)
+  counts.push(()=>title.textContent=group+'　'+groupItems.filter(t=>t.done).length+' / '+groupItems.length)
   for(const t of groupItems){
-   const row=el('div','','kitRow'),desc=el('div'),label=el('label'),check=control('input',t.title,''),name=el('span',t.title)
-   check.type='checkbox';check.checked=t.done;check.style.width='18px'
-   if(t.done)name.style.textDecoration='line-through'
-   check.onchange=async()=>{t.done=check.checked;if(modified){change();return}if(!await commit(draft)){check.checked=t.done=!check.checked}}
-   label.append(check,name);desc.append(label);if(t.remark)desc.append(el('small',t.remark))
-   row.append(desc)
-   for(const [k,text] of [['qty','数量'],['price','价格（元）'],['link','购买链接']]){
-    const field=control('input',t.title+' '+text,t[k])
-    field.placeholder=text
+   const row=el('tr'),name=t.title
+   body.append(row)
+   const cell=(field,tag='td')=>{const c=el(tag);c.append(field);row.append(c)}
+   function editField(k,text,tag='input'){
+    const field=control(tag,name+' '+text,t[k])
+    if(tag==='textarea')field.rows=k==='remark'?3:2
     if(k==='price')field.inputMode='decimal'
+    field.placeholder=text
     field.oninput=()=>{t[k]=field.value.trim();change()}
-    if(k==='link'){
-     const linkBox=el('div','','kitLink'),a=el('a','打开')
-     a.target='_blank';a.rel='noopener noreferrer'
-     const update=()=>{a.hidden=!validLink(t.link);if(!a.hidden)a.href=t.link;else a.removeAttribute('href')}
-     field.addEventListener('input',update);update();linkBox.append(field,a);row.append(linkBox)
-    }else row.append(field)
+    return field
    }
-   box.append(row)
+   cell(editField('title','物品','textarea'),'th')
+   const select=control('select',name+' 进度','')
+   select.add(new Option('待准备','0'));select.add(new Option(isDoc(t)?'已备齐':'已购买','1'))
+   select.value=t.done?'1':'0';cell(select)
+   row.classList.toggle('ready',!!t.done)
+   select.onchange=async()=>{
+    t.done=select.value==='1';row.classList.toggle('ready',t.done);updateProgress()
+    const y=wrap.scrollTop,x=wrap.scrollLeft
+    if(await commit(draft)){
+     const current=root.querySelector('.kitScroll')
+     if(current){current.scrollTop=y;current.scrollLeft=x}
+    }else{modified=true;note.textContent+=' 进度尚未保存。'}
+   }
+   cell(editField('qty','数量'))
+   cell(isDoc(t)?el('span','—'):editField('price','价格（元）'))
+   cell(editField('remark','推荐款与备注','textarea'))
+   if(isDoc(t)){cell(el('span','—'));continue}
+   const linkBox=el('div','','kitUrl'),a=el('a','打开'),field=editField('link','购买链接')
+   a.target='_blank';a.rel='noopener noreferrer'
+   const update=()=>{a.hidden=!validLink(t.link);if(!a.hidden)a.href=t.link;else a.removeAttribute('href')}
+   field.addEventListener('input',update);update();linkBox.append(field,a);cell(linkBox)
   }
  }
+ updateProgress()
 
 }
 function render(){

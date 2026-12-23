@@ -920,13 +920,55 @@ function openFinanceDesk(){
  if(tab==='finance'||dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='finance';render();
 }
 
+const personalLists={birth:'待产清单',shopping:'采购清单'}
+function renderPersonalList(root,key){
+ const box=el('section','','life'),buy=key==='shopping',doneLabel=buy?'已购买':'已准备'
+ root.append(box)
+ box.append(el('h2',personalLists[key]))
+ if(!cloudReady)return
+ const items=data.personalLists?.[key]||[],done=items.filter(t=>t.done).length
+ if(!buy)for(const t of Object.values(data.lifeBoard?.weeks||{}).flat().filter(t=>t.area==='家庭生活'&&t.title.includes('待产包')&&!t.done))box.append(el('p',t.date+' · '+t.title.slice(5)+'（家庭生活）'))
+ const progress=el('progress'),note=el('p'),entry=el('input'),line=el('div','','actions')
+ progress.max=items.length||1;progress.value=done;progress.style.width='100%'
+ progress.setAttribute('aria-label',personalLists[key]+'进度')
+ entry.setAttribute('aria-label',buy?'采购物品':'待产事项')
+ entry.placeholder=buy?'填写物品、数量和规格':'填写物品或准备事项'
+ entry.style.flex='1';entry.dataset.dashboardInput='savings-return'
+ note.setAttribute('role','status')
+ async function save(list){
+  if(cloudBusy||unsavedPayload||dirty){note.textContent='请先处理云端同步提示。';return}
+  if(await saveCloud({...data,personalLists:{...data.personalLists,[key]:list}})){render();return true}
+  note.textContent='保存失败，请查看云端提示。'
+ }
+ const add=action('新增',()=>{
+  const title=entry.value.trim()
+  if(!title||items.some(t=>t.title===title)){note.textContent=title?'清单中已有此项':'请填写内容';return}
+  save([...items,{title,done:false}])
+ },'primary')
+ add.dataset.dashboardAction='savings-return'
+ entry.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();add.click()}}
+ line.append(entry,add)
+ box.append(el('p',doneLabel+' '+done+' / '+items.length+'　剩余 '+(items.length-done)),progress,line,note)
+ if(!items.length)box.append(el('p','清单为空，添加第一项后即可勾选。'))
+ for(const t of [...items].sort((a,b)=>Number(a.done)-Number(b.done))){
+  const row=el('label','','lifeRow'),check=el('input'),name=el('span',t.title)
+  check.type='checkbox';check.checked=t.done;check.dataset.dashboardInput='savings-return';check.style.width='auto'
+  if(t.done)name.style.textDecoration='line-through'
+  check.onchange=async()=>{if(!await save(items.map(x=>x===t?{...x,done:check.checked}:x)))check.checked=t.done}
+  row.append(check,name);box.append(row)
+ }
+}
 function render(){
  if(tab==='life')tab='daily';
  by('tabs').replaceChildren(action('每日看板',()=>openDailyDesk(),tab==='daily'?'active':''),...Object.entries(lists).filter(([k])=>!['metrics','assets','topics','drafts'].includes(k)).map(([k,v])=>action(v.title,()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;workflowSeed=null;topicOnlyUnpublished=false;tab=k;edit=null;render()},(tab===k||(tab==='metrics'&&k==='posts'))?'active':'')));
  by('tabs').children[0].after(action('财富管理',openFinanceDesk,tab==='finance'?'active':''))
  by('tabs').children[1].after(action('内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()},['content','assets','topics','drafts'].includes(tab)?'active':''));
  by('tabs').append(action('Q&A',()=>{if(dirty&&!confirm('有尚未保存的编辑，是否放弃并切换？'))return;dirty=false;edit=null;workflowSeed=null;tab='qa';render();},tab==='qa'?'active':''));
- const root=by('main');root.replaceChildren();if(tab==='finance'){renderFinance(root);return}if(tab==='qa'){renderInlineQa(root);return;}if(tab==='content'){renderContentHub(root);return;}if(tab==='daily'){renderDailyBoard(root);return;}renderDailyEntry(root);
+ for(const [key,title] of Object.entries(personalLists))by('tabs').append(action(title,()=>{
+  if(dirty&&!confirm('放弃未保存的修改？'))return
+  dirty=false;edit=null;workflowSeed=null;tab=key;render()
+ },tab===key?'active':''))
+ const root=by('main');root.replaceChildren();if(Object.hasOwn(personalLists,tab)){renderPersonalList(root,tab);return}if(tab==='finance'){renderFinance(root);return}if(tab==='qa'){renderInlineQa(root);return;}if(tab==='content'){renderContentHub(root);return;}if(tab==='daily'){renderDailyBoard(root);return;}renderDailyEntry(root);
  if(['assets','topics','drafts'].includes(tab))root.append(action('← 返回内容工作台',()=>{if(dirty&&!confirm('放弃未保存的修改？'))return;dirty=false;edit=null;workflowSeed=null;tab='content';render()}));
  const isList=tab==='metrics'||tab==='posts';
  const grid=el('div','',isList?'list-layout':'grid');root.append(grid);

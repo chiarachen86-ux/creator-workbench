@@ -531,6 +531,17 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   const next=structuredClone(model),known=new Set([...Object.values(next.weeks).flat(),...(next.projectBacklog||[])].map(t=>t.date+' '+t.title))
   let count=0
   for(const line of planInput.value.trim().split(/\n/)){
+   const move=line.trim().match(/^改期 (\d{4}-\d{2}-\d{2}) (\d{4}-\d{2}-\d{2}) 家庭生活 (.+)$/)
+   if(move){
+    const [,before,date,name]=move,title='家庭生活｜'+name
+    const matches=Object.values(next.weeks).flat().filter(t=>t.area==='家庭生活'&&!t.done&&t.title===title&&t.date===before)
+    if(matches.length!==1||known.has(date+' '+title)||date<today||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date){planNote.textContent='请核对原任务与改期日期，未保存。';return}
+    const source=Object.values(next.weeks).find(list=>list.includes(matches[0]))
+    source.splice(source.indexOf(matches[0]),1)
+    const target=next.weeks[CreatorWorkflow.weeklySummary(data,date).from]??=[]
+    target.push({...matches[0],date})
+    known.delete(before+' '+title);known.add(date+' '+title);count++;continue
+   }
    const daily=line.trim().match(/^每日\s+([01]\d:[0-5]\d|2[0-3]:[0-5]\d)\s+(.+)$/)
    if(daily){
     const [,time,title]=daily,rules=next.dailyWork??=[]
@@ -559,7 +570,7 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   else planNote.textContent='保存失败，请查看云端提示。'
  })
  planNote.className='project-result'
- plans.append(el('p','每日工作格式为「每日 09:00 任务名」。家庭事项填写「日期 家庭生活 任务名」。单次任务每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。同项目同名待安排任务会移到指定日期，可在末尾加（30分钟）等时长。'),planInput,submitPlan)
+ plans.append(el('p','每日工作格式为「每日 09:00 任务名」。家庭事项填写「日期 家庭生活 任务名」。修改日期填写「改期 原日期 新日期 家庭生活 任务名」。单次任务每行填写日期、项目名和任务，用空格分隔。填写日期的任务按全天安排，日期填 - 则保留在项目清单中。同项目同名待安排任务会移到指定日期，可在末尾加（30分钟）等时长。'),planInput,submitPlan)
  focus.append(plans,planNote)
 
 }

@@ -974,12 +974,21 @@ function renderPersonalList(root,key){
  line.insertBefore(qty,add)
  input.dataset.dashboardInput='savings-return';input.setAttribute('aria-label','批量清单内容')
  input.rows=6;input.style.width='100%'
- batch.append(el('summary','批量添加'),el('p','每行一项，依次填写分类、物品、数量、备注，用竖线 | 分隔。'),input,button('保存批量清单',()=>{
+ const file=control('input','导入清单文本','')
+ file.type='file';file.accept='.txt';file.hidden=true
+ file.onchange=async()=>{
+  const selected=file.files[0]
+  if(!selected)return
+  input.value=await selected.text()
+  const lines=input.value.trim().split(/\n/).filter(s=>s.trim())
+  note.textContent='已读取 '+lines.length+' 项，含 '+lines.filter(s=>s.split('|')[5]).length+' 个链接，请核对后保存'
+ }
+ batch.append(el('summary','批量添加'),el('p','每行依次填写分类、物品、数量、备注、参考单价、购买链接，用竖线 | 分隔。'),file,button('读取清单文件',()=>file.click()),input,button('保存批量清单',()=>{
   const list=[...draft]
   for(const row of input.value.split(/\n/).filter(s=>s.trim())){
-   const [group,title,qty='',remark='']=row.split('|').map(x=>x.trim())
+   const [group,title,qty='',remark='',price='',link='']=row.split('|').map(x=>x.trim())
    if(!title||!group){note.textContent='请核对分类和物品名称';return}
-   if(!list.some(t=>t.title===title))list.push({group,title,qty,remark,done:false})
+   if(!list.some(t=>t.title===title))list.push({group,title,qty,remark,price,link,done:false})
   }
   if(list.length===draft.length){note.textContent='没有新增物品';return}
   commit(list)
@@ -994,7 +1003,7 @@ function renderPersonalList(root,key){
   const groupItems=draft.filter(t=>(t.group||'其他')===group)
   box.append(el('h3',group+' · '+groupItems.filter(t=>t.done).length+' / '+groupItems.length))
   const header=el('div','','kitRow kitHead')
-  for(const title of ['物品','数量','价格（元）','购买链接'])header.append(el('b',title))
+  for(const title of ['物品','数量','参考单价（元）','购买链接'])header.append(el('b',title))
   box.append(header)
   for(const t of groupItems){
    const row=el('div','','kitRow'),desc=el('div'),label=el('label'),check=control('input',t.title,''),name=el('span',t.title)

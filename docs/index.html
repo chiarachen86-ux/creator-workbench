@@ -962,10 +962,14 @@ function mergeKit(base,local,remote,removeIndex=-1){
 function renderPersonalList(root,key){
  const box=el('section','','life'),buy=key==='shopping',doneLabel=buy?'已购买':'已准备'
  root.append(box)
- const heading=el('div','','kitHeading'),budget=el('strong'),purchased=el('span')
- const remaining=el('span'),breakdown=el('p')
- heading.append(el('h2',personalLists[key]),budget,purchased);box.append(heading)
- if(buy){heading.append(remaining);box.append(breakdown)}
+ const heading=el('div','','kitHeading'),budget=el('strong'),purchased=el(buy?'strong':'span')
+ const remaining=el('strong'),heldAmount=el('strong'),breakdown=el('p')
+ heading.append(el('h2',personalLists[key]));box.append(heading)
+ if(buy){
+  heading.classList.add('shoppingAmounts')
+  heading.append(heldAmount,remaining,purchased)
+  box.append(breakdown)
+ }else heading.append(budget,purchased)
  if(!cloudReady)return
  const storageKey=pendingKey()+':list:'+key
  const cloudItems=data.personalLists?.[key]||[]
@@ -1162,6 +1166,9 @@ function renderPersonalList(root,key){
  .kitScroll .kitDelete:hover{background:#ffe3df}
  .kitOps,.kitHeading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
  .kitHeading h2{margin:0 auto 0 0}.kitHeading strong{background:#e5f4ec;border-radius:10px;padding:10px 16px;color:#10573f;font-size:20px}
+ .shoppingAmounts strong{font-variant-numeric:tabular-nums;font-size:18px}
+ .shoppingAmounts strong:first-of-type{background:#eff2f5;color:#435366}
+ .shoppingAmounts strong:nth-of-type(2){background:#fff2cf;color:#834910}
  .kitHeading span{font-size:15px;color:#395e54}.kitScroll .kitSum{font-weight:600;font-variant-numeric:tabular-nums}
  `
  const wrap=el('div','','kitScroll'),table=el('table'),head=el('thead'),header=el('tr'),bar=el('div','','kitOps')
@@ -1199,9 +1206,10 @@ function renderPersonalList(root,key){
   budget.textContent=(buy?'全部清单合计 ':'全部购齐预算 ')+label(sum+held,missing+missingHeld)
   if(buy){
    remaining.textContent='待准备 '+label(sum-paid,missing-missingPaid)
-   breakdown.textContent='当前计划预算 '+label(sum,missing)+'（已购买＋待准备）　暂缓 '+label(held,missingHeld)+'（仅计入全部清单合计）'
+   heldAmount.textContent='暂缓 '+label(held,missingHeld)
+   breakdown.textContent=budget.textContent+'　当前计划预算 '+label(sum,missing)+'（待准备＋已准备）'
   }
-  purchased.textContent='已购买合计 '+label(paid,missingPaid)
+  purchased.textContent=(buy?'已准备 ':'已购买合计 ')+label(paid,missingPaid)
  }
  function updateProgress(){
   const active=draft.filter(t=>!buy||!t.paused),paused=draft.length-active.length

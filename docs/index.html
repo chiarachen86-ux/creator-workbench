@@ -963,7 +963,9 @@ function renderPersonalList(root,key){
  const box=el('section','','life'),buy=key==='shopping',doneLabel=buy?'已购买':'已准备'
  root.append(box)
  const heading=el('div','','kitHeading'),budget=el('strong'),purchased=el('span')
+ const remaining=el('span'),breakdown=el('p')
  heading.append(el('h2',personalLists[key]),budget,purchased);box.append(heading)
+ if(buy){heading.append(remaining);box.append(breakdown)}
  if(!cloudReady)return
  const storageKey=pendingKey()+':list:'+key
  const cloudItems=data.personalLists?.[key]||[]
@@ -1027,7 +1029,7 @@ function renderPersonalList(root,key){
  const draft=structuredClone(items),batch=el('details'),input=el('textarea')
  const control=(tag,label,value)=>{
   const field=el(tag)
-  field.dataset.dashboardInput='savings-return';field.setAttribute('aria-label',label);field.value=value||''
+  field.dataset.dashboardInput='savings-return';field.setAttribute('aria-label',label);field.value=value??''
   field.style.cssText='min-width:0;width:100%;padding:8px'
   return field
  }
@@ -1170,26 +1172,35 @@ function renderPersonalList(root,key){
  for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',13],['价格总计（元）',13],['推荐款与备注',buy?29:37],...(buy?[[ '操作',8]]:[])]){
   const h=el('th',label);h.scope='col';h.style.width=width+'%';header.append(h)
  }
- const isDoc=t=>t.group==='入院证件'
+ const isDoc=t=>!buy&&t.group==='入院证件'
  const counts=[],totals=new Map()
  const money=cents=>(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
  function updatePrices(){
-  let sum=0,paid=0,missing=0,missingPaid=0
+  let sum=0,paid=0,missing=0,missingPaid=0,held=0,missingHeld=0
   for(const [item,output] of totals){
    const qty=String(item.qty??'').trim().match(/^(\d+(?:\.\d+)?)\s*[\u4e00-\u9fffA-Za-z]*$/)
    const price=String(item.price??'').trim()
    const auto=qty&&validAmount(price)?Math.round(Number(qty[1])*Math.round(Number(price)*100)):NaN
    output.placeholder=Number.isSafeInteger(auto)?money(auto):'—'
-   if(buy&&item.paused)continue
+   if(buy)output.nextElementSibling.textContent=String(item.manualTotal??'').trim()?'手填总价优先'+(Number.isSafeInteger(auto)?' · 自动 ¥'+money(auto):''):''
    const override=String(item.manualTotal??'').trim()
    const cents=!override?auto:validAmount(override)?Math.round(Number(override)*100):NaN
+   if(buy&&item.paused){
+    if(Number.isSafeInteger(cents))held+=cents
+    else missingHeld++
+    continue
+   }
    if(!Number.isSafeInteger(cents)){
     missing++;if(item.done)missingPaid++;continue
    }
    sum+=cents;if(item.done)paid+=cents
   }
   const label=(amount,n)=>'¥'+money(amount)+(n?'（'+n+' 项待补）':'')
-  budget.textContent='全部购齐预算 '+label(sum,missing)
+  budget.textContent=(buy?'全部清单合计 ':'全部购齐预算 ')+label(sum+held,missing+missingHeld)
+  if(buy){
+   remaining.textContent='待准备 '+label(sum-paid,missing-missingPaid)
+   breakdown.textContent='当前计划预算 '+label(sum,missing)+'（已购买＋待准备）　暂缓 '+label(held,missingHeld)+'（仅计入全部清单合计）'
+  }
   purchased.textContent='已购买合计 '+label(paid,missingPaid)
  }
  function updateProgress(){
@@ -1197,9 +1208,9 @@ function renderPersonalList(root,key){
   const products=active.filter(t=>!isDoc(t)),bought=products.filter(t=>t.done).length
   const docs=draft.filter(isDoc)
   summary.textContent='待准备 '+(products.length-bought)+'　已购买 '+bought+' / '+products.length+(docs.length?'　证件已备齐 '+docs.filter(t=>t.done).length+' / '+docs.length:'')
-  if(paused)summary.textContent+='　暂缓 '+paused+'（不计预算和进度）'
+  if(paused)summary.textContent+='　暂缓 '+paused+'（不计入当前计划）'
   progress.max=active.length||1;progress.value=active.filter(t=>t.done).length
-  overview.textContent='总进度 '+progress.value+' / '+active.length+'　'+Math.round(progress.value/(active.length||1)*100)+'%'
+  overview.textContent=(buy?'清单共 '+draft.length+' 项　计划进度 ':'总进度 ')+progress.value+' / '+active.length+'　'+Math.round(progress.value/(active.length||1)*100)+'%'
   updatePrices()
   for(const fn of counts)fn()
  }
@@ -1209,7 +1220,7 @@ function renderPersonalList(root,key){
   title.colSpan=buy?7:6;title.scope='rowgroup';section.append(title);body.append(section);table.append(body)
   counts.push(()=>{
    const planned=groupItems.filter(t=>!buy||!t.paused)
-   title.textContent=group+'　'+planned.filter(t=>t.done).length+' / '+planned.length+(planned.length<groupItems.length?'　暂缓 '+(groupItems.length-planned.length):'')
+   title.textContent=group+(buy?'　共 '+groupItems.length+' 项　计划进度 ':'　')+planned.filter(t=>t.done).length+' / '+planned.length+(planned.length<groupItems.length?'　暂缓 '+(groupItems.length-planned.length):'')
   })
   for(const t of groupItems){
    const row=el('tr'),name=t.title
@@ -1252,7 +1263,11 @@ function renderPersonalList(root,key){
     total.title='手填总价优先，清空恢复自动计算'
     totals.set(t,total)
    }
-   cell(total)
+   if(buy){
+    const amount=el('div')
+    amount.append(total,el('small'))
+    cell(amount)
+   }else cell(total)
    const description=el('div')
    description.append(editField('remark','推荐款与备注','textarea'))
    cell(description)

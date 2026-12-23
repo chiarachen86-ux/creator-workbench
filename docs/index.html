@@ -959,9 +959,10 @@ function renderPersonalList(root,key){
  }
  let modified=false
  const change=()=>{modified=true;note.textContent='有修改待保存'}
+ const validAmount=value=>/^\d+(?:\.\d{1,2})?$/.test(value)&&Number.isSafeInteger(Math.round(Number(value)*100))
  const commit=async list=>{
   if(list.some(t=>!t.title)||new Set(list.map(t=>t.title)).size!==list.length){note.textContent='请检查空白或重复物品名称';return}
-  if(list.some(t=>t.price&&!/^\d+(\.\d{1,2})?$/.test(t.price))){note.textContent='价格请填非负金额，最多两位小数';return}
+  if(list.some(t=>[t.price,t.manualTotal].some(v=>v&&!validAmount(v)))){note.textContent='价格请填非负金额，最多两位小数';return}
   return save(list)
  }
  const qty=control('input','新增数量','')
@@ -1010,6 +1011,7 @@ function renderPersonalList(root,key){
  .kitScroll :is(input,textarea,select):focus{border-color:#167059;background:white}
  .kitScroll select{background:#fff2cb;color:#834910;font-weight:600}
  .kitScroll .ready select{background:#d9f6e4;color:#125440}
+ .kitScroll input.kitSum::placeholder{color:#31584c;opacity:1}.kitScroll input.kitSum:not(:placeholder-shown){background:#e2f3eb;color:#11563e}
  .kitOps,.kitHeading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
  .kitHeading h2{margin:0 auto 0 0}.kitHeading strong{background:#e5f4ec;border-radius:10px;padding:10px 16px;color:#10573f;font-size:20px}
  .kitHeading span{font-size:15px;color:#395e54}.kitScroll .kitSum{font-weight:600;font-variant-numeric:tabular-nums}
@@ -1018,7 +1020,7 @@ function renderPersonalList(root,key){
  table.setAttribute('aria-label',personalLists[key]+'明细')
  const summary=el('strong')
  bar.append(summary,button('保存清单修改',()=>commit(draft)),note)
- box.append(style,bar,wrap);wrap.append(table);table.append(head);head.append(header)
+ box.append(style,bar,el('small','价格总计可直接填写，清空后恢复按数量和单价计算。'),wrap);wrap.append(table);table.append(head);head.append(header)
  for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',13],['价格总计（元）',13],['推荐款与备注',37]]){
   const h=el('th',label);h.scope='col';h.style.width=width+'%';header.append(h)
  }
@@ -1030,11 +1032,14 @@ function renderPersonalList(root,key){
   for(const [item,output] of totals){
    const qty=String(item.qty??'').trim().match(/^(\d+(?:\.\d+)?)\s*[\u4e00-\u9fffA-Za-z]*$/)
    const price=String(item.price??'').trim()
-   const cents=qty&&/^\d+(?:\.\d{1,2})?$/.test(price)?Math.round(Number(qty[1])*Math.round(Number(price)*100)):NaN
+   const auto=qty&&validAmount(price)?Math.round(Number(qty[1])*Math.round(Number(price)*100)):NaN
+   output.placeholder=Number.isSafeInteger(auto)?money(auto):'—'
+   const override=String(item.manualTotal??'').trim()
+   const cents=!override?auto:validAmount(override)?Math.round(Number(override)*100):NaN
    if(!Number.isSafeInteger(cents)){
-    output.textContent='—';missing++;if(item.done)missingPaid++;continue
+    missing++;if(item.done)missingPaid++;continue
    }
-   output.textContent=money(cents);sum+=cents;if(item.done)paid+=cents
+   sum+=cents;if(item.done)paid+=cents
   }
   const label=(amount,n)=>'¥'+money(amount)+(n?'（'+n+' 项待补）':'')
   budget.textContent='全部购齐预算 '+label(sum,missing)
@@ -1061,9 +1066,9 @@ function renderPersonalList(root,key){
    function editField(k,text,tag='input'){
     const field=control(tag,name+' '+text,t[k])
     if(tag==='textarea')field.rows=k==='remark'?3:2
-    if(k==='price')field.inputMode='decimal'
+    if(k==='price'||k==='manualTotal')field.inputMode='decimal'
     field.placeholder=text
-    field.oninput=()=>{t[k]=field.value.trim();change();if(k==='qty'||k==='price')updatePrices()}
+    field.oninput=()=>{t[k]=field.value.trim();change();if(k==='qty'||k==='price'||k==='manualTotal')updatePrices()}
     return field
    }
    cell(editField('title','物品','textarea'),'th')
@@ -1081,8 +1086,12 @@ function renderPersonalList(root,key){
    }
    cell(editField('qty','数量'))
    cell(isDoc(t)?el('span','—'):editField('price','价格（元）'))
-   const total=el('span','—','kitSum')
-   if(!isDoc(t))totals.set(t,total)
+   const total=isDoc(t)?el('span','—'):editField('manualTotal','价格总计（元）')
+   if(!isDoc(t)){
+    total.className='kitSum'
+    total.title='手填总价优先，清空恢复自动计算'
+    totals.set(t,total)
+   }
    cell(total)
    cell(editField('remark','推荐款与备注','textarea'))
 

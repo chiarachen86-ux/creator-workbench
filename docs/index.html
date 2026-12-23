@@ -1246,11 +1246,6 @@ function renderPersonalList(root,key){
    cell(total)
    const description=el('div')
    description.append(editField('remark','推荐款与备注','textarea'))
-   if(buy&&typeof t.comparison==='string'&&t.comparison){
-    const details=el('details'),text=el('div',t.comparison)
-    text.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin-top:8px'
-    details.append(el('summary','原选与三款对比'),text);description.append(details)
-   }
    cell(description)
 
   }

@@ -921,12 +921,13 @@ function openFinanceDesk(){
 }
 
 const personalLists={birth:'待产清单',shopping:'采购清单'}
-function mergeKit(base,local,remote){
+function mergeKit(base,local,remote,removeIndex=-1){
  const result=structuredClone(remote)
  const fields=['title','qty','price','manualTotal','remark','done','paused','comparison']
  const same=(a,b)=>fields.every(k=>(a[k]??'')===(b[k]??''))
  if(local.length<base.length)throw Error('清单行数已变化，请先核对本机副本。')
  for(const [i,item] of local.entries()){
+  if(i===removeIndex)continue
   const old=base[i]
   if(old&&same(old,item))continue
   const current=remote.find(x=>x.title===(old||item).title)
@@ -948,6 +949,12 @@ function mergeKit(base,local,remote){
    }
    target[k]=item[k]
   }
+ }
+ if(removeIndex>=0&&base[removeIndex]){
+  const old=base[removeIndex],matches=remote.filter(x=>x.title===old.title)
+  if(matches.length!==1||!same(old,matches[0])||old.group!==matches[0].group)
+   throw Error('云端物品已变化，请核对后再删除。')
+  result.splice(remote.indexOf(matches[0]),1)
  }
  if(new Set(result.map(t=>t.title)).size!==result.length)throw Error('合并后名称重复，请核对物品名称。')
  return result
@@ -976,7 +983,7 @@ function renderPersonalList(root,key){
  entry.placeholder=buy?'填写物品、数量和规格':'填写物品或准备事项'
  entry.style.flex='1';entry.dataset.dashboardInput='savings-return'
  note.setAttribute('role','status')
- async function save(list){
+ async function save(list,removeIndex=-1){
   if(cloudBusy||!cloudReady){note.textContent='正在同步，请稍后重试。';return false}
   const stored=stash(list)
   setBusy(true)
@@ -987,7 +994,7 @@ function renderPersonalList(root,key){
     if(!row&&cloudVersion)throw Error('未读到原云端记录，请稍后重试。')
     if(row&&!validBackup(row.payload))throw Error('云端数据格式异常，请保留草稿。')
     const latest=row?{...empty(),...row.payload}:empty()
-    const merged=mergeKit(base,list,latest.personalLists?.[key]||[])
+    const merged=mergeKit(base,list,latest.personalLists?.[key]||[],removeIndex)
     const next={...latest,personalLists:{...latest.personalLists,[key]:merged}}
     if(!validBackup(next))throw Error('清单格式异常，请核对后重试。')
     let version
@@ -1097,10 +1104,10 @@ function renderPersonalList(root,key){
  }))
 
  const validAmount=value=>/^\d+(?:\.\d{1,2})?$/.test(value)&&Number.isSafeInteger(Math.round(Number(value)*100))
- const commit=async list=>{
+ const commit=async (list,removeIndex=-1)=>{
   if(list.some(t=>!t.title)||new Set(list.map(t=>t.title)).size!==list.length){note.textContent='请检查空白或重复物品名称';return}
   if(list.some(t=>[t.price,t.manualTotal].some(v=>v&&!validAmount(v)))){note.textContent='价格请填非负金额，最多两位小数';return}
-  return save(list)
+  return save(list,removeIndex)
  }
  const qty=control('input','新增数量','')
  qty.placeholder='数量';qty.style.width='100px'
@@ -1149,6 +1156,8 @@ function renderPersonalList(root,key){
  .kitScroll select{background:#fff2cb;color:#834910;font-weight:600}
  .kitScroll .ready select{background:#d9f6e4;color:#125440}
  .kitScroll input.kitSum::placeholder{color:#31584c;opacity:1}.kitScroll input.kitSum:not(:placeholder-shown){background:#e2f3eb;color:#11563e}
+ .kitScroll .kitDelete{background:#fff4f2;color:#a12e25;border:1px solid #edc8c2;padding:7px 10px;font-size:14px;white-space:nowrap}
+ .kitScroll .kitDelete:hover{background:#ffe3df}
  .kitOps,.kitHeading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
  .kitHeading h2{margin:0 auto 0 0}.kitHeading strong{background:#e5f4ec;border-radius:10px;padding:10px 16px;color:#10573f;font-size:20px}
  .kitHeading span{font-size:15px;color:#395e54}.kitScroll .kitSum{font-weight:600;font-variant-numeric:tabular-nums}
@@ -1158,7 +1167,7 @@ function renderPersonalList(root,key){
  const summary=el('strong')
  bar.append(summary,button('保存清单修改',()=>commit(draft)),note)
  box.append(style,bar,el('small','价格总计可直接填写，清空后恢复按数量和单价计算。'),wrap);wrap.append(table);table.append(head);head.append(header)
- for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',13],['价格总计（元）',13],['推荐款与备注',37]]){
+ for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',13],['价格总计（元）',13],['推荐款与备注',buy?29:37],...(buy?[[ '操作',8]]:[])]){
   const h=el('th',label);h.scope='col';h.style.width=width+'%';header.append(h)
  }
  const isDoc=t=>t.group==='入院证件'
@@ -1197,7 +1206,7 @@ function renderPersonalList(root,key){
  for(const group of new Set(draft.map(t=>t.group||'其他'))){
   const groupItems=draft.filter(t=>(t.group||'其他')===group)
   const body=el('tbody'),section=el('tr','','kitGroup'),title=el('th')
-  title.colSpan=6;title.scope='rowgroup';section.append(title);body.append(section);table.append(body)
+  title.colSpan=buy?7:6;title.scope='rowgroup';section.append(title);body.append(section);table.append(body)
   counts.push(()=>{
    const planned=groupItems.filter(t=>!buy||!t.paused)
    title.textContent=group+'　'+planned.filter(t=>t.done).length+' / '+planned.length+(planned.length<groupItems.length?'　暂缓 '+(groupItems.length-planned.length):'')
@@ -1247,6 +1256,20 @@ function renderPersonalList(root,key){
    const description=el('div')
    description.append(editField('remark','推荐款与备注','textarea'))
    cell(description)
+   if(buy){
+    const remove=button('删除',async()=>{
+     const index=draft.indexOf(t)
+     if(index<0||cloudBusy||!confirm('确定删除「'+t.title+'」并保存清单修改？'))return
+     const y=wrap.scrollTop,x=wrap.scrollLeft
+     if(await commit(draft,index)){
+      const current=root.querySelector('.kitScroll')
+      if(current){current.scrollTop=y;current.scrollLeft=x}
+     }
+    })
+    remove.className='kitDelete'
+    remove.setAttribute('aria-label','删除 '+t.title)
+    cell(remove)
+   }
 
   }
  }

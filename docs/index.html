@@ -923,7 +923,7 @@ function openFinanceDesk(){
 const personalLists={birth:'待产清单',shopping:'采购清单'}
 function mergeKit(base,local,remote){
  const result=structuredClone(remote)
- const fields=['title','qty','price','manualTotal','remark','done']
+ const fields=['title','qty','price','manualTotal','remark','done','paused','comparison']
  const same=(a,b)=>fields.every(k=>(a[k]??'')===(b[k]??''))
  if(local.length<base.length)throw Error('清单行数已变化，请先核对本机副本。')
  for(const [i,item] of local.entries()){
@@ -943,7 +943,7 @@ function mergeKit(base,local,remote){
   for(const k of fields){
    if((old[k]??'')===(item[k]??''))continue
    if((current[k]??'')!==(old[k]??'')&&(current[k]??'')!==(item[k]??'')){
-    const label={title:'名称',qty:'数量',price:'单价',manualTotal:'总计',remark:'备注',done:'进度'}[k]
+    const label={title:'名称',qty:'数量',price:'单价',manualTotal:'总计',remark:'备注',done:'进度',paused:'暂缓',comparison:'原选与比较'}[k]
     if(!confirm(old.title+' 的'+label+'在两处都有修改。\n云端：'+(current[k]??'空')+'\n本机：'+(item[k]??'空')+'\n确定使用本机值？取消将停止保存并保留草稿。'))throw Error('已暂停保存，云端未被覆盖。')
    }
    target[k]=item[k]
@@ -1031,7 +1031,7 @@ function renderPersonalList(root,key){
  if(recoverable)note.textContent='已恢复本机草稿，请核对后保存。'
  const change=()=>{modified=true;note.textContent=stash(draft)?'草稿已保留，请保存到云端':'本机无法保存草稿，请勿关闭页面。'}
  const legacy=unsavedPayload?.personalLists?.[key]
- const compareFields=['title','qty','price','manualTotal','remark','done']
+ const compareFields=['title','qty','price','manualTotal','remark','done','paused','comparison']
  const listSignature=list=>JSON.stringify(list.map(item=>compareFields.map(k=>item[k]??'')))
  if(recoverable){
   const differences=el('details')
@@ -1040,7 +1040,7 @@ function renderPersonalList(root,key){
    const remote=cloudItems.find(x=>x.title===base[i]?.title)
    const changed=compareFields.filter(k=>(remote?.[k]??'')!==(t[k]??''))
    if(!changed.length)continue
-   const labels={title:'名称',qty:'数量',price:'单价',manualTotal:'总计',remark:'备注',done:'进度'}
+   const labels={title:'名称',qty:'数量',price:'单价',manualTotal:'总计',remark:'备注',done:'进度',paused:'暂缓',comparison:'原选与比较'}
    const value=v=>typeof v==='boolean'?(v?'已完成':'待准备'):(v||'空')
    differences.append(el('p',t.title+' · '+changed.map(k=>labels[k]+' '+value(remote?.[k])+' → '+value(t[k])).join('，')))
    changes++
@@ -1171,6 +1171,7 @@ function renderPersonalList(root,key){
    const price=String(item.price??'').trim()
    const auto=qty&&validAmount(price)?Math.round(Number(qty[1])*Math.round(Number(price)*100)):NaN
    output.placeholder=Number.isSafeInteger(auto)?money(auto):'—'
+   if(buy&&item.paused)continue
    const override=String(item.manualTotal??'').trim()
    const cents=!override?auto:validAmount(override)?Math.round(Number(override)*100):NaN
    if(!Number.isSafeInteger(cents)){
@@ -1183,11 +1184,13 @@ function renderPersonalList(root,key){
   purchased.textContent='已购买合计 '+label(paid,missingPaid)
  }
  function updateProgress(){
-  const products=draft.filter(t=>!isDoc(t)),bought=products.filter(t=>t.done).length
+  const active=draft.filter(t=>!buy||!t.paused),paused=draft.length-active.length
+  const products=active.filter(t=>!isDoc(t)),bought=products.filter(t=>t.done).length
   const docs=draft.filter(isDoc)
   summary.textContent='待准备 '+(products.length-bought)+'　已购买 '+bought+' / '+products.length+(docs.length?'　证件已备齐 '+docs.filter(t=>t.done).length+' / '+docs.length:'')
-  progress.value=draft.filter(t=>t.done).length
-  overview.textContent='总进度 '+progress.value+' / '+draft.length+'　'+Math.round(progress.value/(draft.length||1)*100)+'%'
+  if(paused)summary.textContent+='　暂缓 '+paused+'（不计预算和进度）'
+  progress.max=active.length||1;progress.value=active.filter(t=>t.done).length
+  overview.textContent='总进度 '+progress.value+' / '+active.length+'　'+Math.round(progress.value/(active.length||1)*100)+'%'
   updatePrices()
   for(const fn of counts)fn()
  }
@@ -1195,7 +1198,10 @@ function renderPersonalList(root,key){
   const groupItems=draft.filter(t=>(t.group||'其他')===group)
   const body=el('tbody'),section=el('tr','','kitGroup'),title=el('th')
   title.colSpan=6;title.scope='rowgroup';section.append(title);body.append(section);table.append(body)
-  counts.push(()=>title.textContent=group+'　'+groupItems.filter(t=>t.done).length+' / '+groupItems.length)
+  counts.push(()=>{
+   const planned=groupItems.filter(t=>!buy||!t.paused)
+   title.textContent=group+'　'+planned.filter(t=>t.done).length+' / '+planned.length+(planned.length<groupItems.length?'　暂缓 '+(groupItems.length-planned.length):'')
+  })
   for(const t of groupItems){
    const row=el('tr'),name=t.title
    body.append(row)
@@ -1211,9 +1217,17 @@ function renderPersonalList(root,key){
    cell(editField('title','物品','textarea'),'th')
    const select=control('select',name+' 进度','')
    select.add(new Option('待准备','0'));select.add(new Option(isDoc(t)?'已备齐':'已购买','1'))
-   select.value=t.done?'1':'0';cell(select)
+   if(buy)select.add(new Option('暂缓','hold'))
+   select.value=buy&&t.paused?'hold':t.done?'1':'0';cell(select)
+   row.classList.toggle('paused',select.value==='hold')
    row.classList.toggle('ready',!!t.done)
    select.onchange=async()=>{
+    if(buy){
+     if(t.paused&&select.value!=='hold'&&/^0(?:份)?$/.test(t.qty)){
+      t.qty='1份';quantity.value=t.qty
+     }
+     t.paused=select.value==='hold';row.classList.toggle('paused',t.paused)
+    }
     t.done=select.value==='1';row.classList.toggle('ready',t.done);updateProgress();change()
     const y=wrap.scrollTop,x=wrap.scrollLeft
     if(await commit(draft)){
@@ -1221,7 +1235,7 @@ function renderPersonalList(root,key){
      if(current){current.scrollTop=y;current.scrollLeft=x}
     }else{modified=true;note.textContent+=' 进度尚未保存。'}
    }
-   cell(editField('qty','数量'))
+   const quantity=editField('qty','数量');cell(quantity)
    cell(isDoc(t)?el('span','—'):editField('price','价格（元）'))
    const total=isDoc(t)?el('span','—'):editField('manualTotal','价格总计（元）')
    if(!isDoc(t)){
@@ -1230,7 +1244,14 @@ function renderPersonalList(root,key){
     totals.set(t,total)
    }
    cell(total)
-   cell(editField('remark','推荐款与备注','textarea'))
+   const description=el('div')
+   description.append(editField('remark','推荐款与备注','textarea'))
+   if(buy&&typeof t.comparison==='string'&&t.comparison){
+    const details=el('details'),text=el('div',t.comparison)
+    text.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;margin-top:8px'
+    details.append(el('summary','原选与三款对比'),text);description.append(details)
+   }
+   cell(description)
 
   }
  }

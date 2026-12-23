@@ -924,7 +924,8 @@ const personalLists={birth:'待产清单',shopping:'采购清单'}
 function renderPersonalList(root,key){
  const box=el('section','','life'),buy=key==='shopping',doneLabel=buy?'已购买':'已准备'
  root.append(box)
- box.append(el('h2',personalLists[key]))
+ const heading=el('div','','kitHeading'),budget=el('strong'),purchased=el('span')
+ heading.append(el('h2',personalLists[key]),budget,purchased);box.append(heading)
  if(!cloudReady)return
  const items=data.personalLists?.[key]||[],done=items.filter(t=>t.done).length
  if(!buy)for(const t of Object.values(data.lifeBoard?.weeks||{}).flat().filter(t=>t.area==='家庭生活'&&t.title.includes('待产包')&&!t.done))box.append(el('p',t.date+' · '+t.title.slice(5)+'（家庭生活）'))
@@ -958,10 +959,8 @@ function renderPersonalList(root,key){
  }
  let modified=false
  const change=()=>{modified=true;note.textContent='有修改待保存'}
- const validLink=value=>{try{return ['https:','http:'].includes(new URL(value).protocol)}catch{return false}}
  const commit=async list=>{
   if(list.some(t=>!t.title)||new Set(list.map(t=>t.title)).size!==list.length){note.textContent='请检查空白或重复物品名称';return}
-  if(list.some(t=>t.link&&!validLink(t.link))){note.textContent='请填写完整的网页链接';return}
   if(list.some(t=>t.price&&!/^\d+(\.\d{1,2})?$/.test(t.price))){note.textContent='价格请填非负金额，最多两位小数';return}
   return save(list)
  }
@@ -981,26 +980,26 @@ function renderPersonalList(root,key){
  file.onchange=async()=>{
   const selected=file.files[0]
   if(!selected)return
-  input.value=await selected.text()
+  input.value=(await selected.text()).split(/\n/).map(row=>row.split('|').slice(0,5).join('|')).join('\n')
   const lines=input.value.trim().split(/\n/).filter(s=>s.trim())
-  note.textContent='已读取 '+lines.length+' 项，含 '+lines.filter(s=>s.split('|')[5]).length+' 个链接，请核对后保存'
+  note.textContent='已读取 '+lines.length+' 项，请核对后保存'
  }
- batch.append(el('summary','批量添加'),el('p','每行依次填写分类、物品、数量、备注、参考单价、购买链接，用竖线 | 分隔。'),file,button('读取清单文件',()=>file.click()),input,button('保存批量清单',()=>{
+ batch.append(el('summary','批量添加'),el('p','每行依次填写分类、物品、数量、备注、参考单价，用竖线 | 分隔。'),file,button('读取清单文件',()=>file.click()),input,button('保存批量清单',()=>{
   const list=[...draft]
   for(const row of input.value.split(/\n/).filter(s=>s.trim())){
-   const [group,title,qty='',remark='',price='',link='']=row.split('|').map(x=>x.trim())
+   const [group,title,qty='',remark='',price='']=row.split('|').map(x=>x.trim())
    if(!title||!group){note.textContent='请核对分类和物品名称';return}
-   if(!list.some(t=>t.title===title))list.push({group,title,qty,remark,price,link,done:false})
+   if(!list.some(t=>t.title===title))list.push({group,title,qty,remark,price,done:false})
   }
   if(list.length===draft.length){note.textContent='没有新增物品';return}
   commit(list)
  }))
  box.append(batch)
- if(!items.length){box.append(el('p','清单为空，添加第一项后即可勾选。'));return}
+
  const style=el('style')
  style.textContent=`
  .kitScroll{overflow:auto;max-height:68vh;border:1px solid #d3e5df;border-radius:12px}
- .kitScroll table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:1030px}
+ .kitScroll table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:940px}
  .kitScroll th,.kitScroll td{background:white;border:0;border-bottom:1px solid #e4efea;padding:7px 5px;text-align:left;vertical-align:middle}
  .kitScroll thead th{position:sticky;top:0;background:#175845;color:white;z-index:2;padding:12px 8px}
  .kitScroll tbody th{position:sticky;left:0;z-index:1}
@@ -1011,24 +1010,43 @@ function renderPersonalList(root,key){
  .kitScroll :is(input,textarea,select):focus{border-color:#167059;background:white}
  .kitScroll select{background:#fff2cb;color:#834910;font-weight:600}
  .kitScroll .ready select{background:#d9f6e4;color:#125440}
- .kitOps,.kitUrl{display:flex;align-items:center;gap:8px}.kitOps{flex-wrap:wrap;margin:12px 0}.kitUrl a{white-space:nowrap}
+ .kitOps,.kitHeading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+ .kitHeading h2{margin:0 auto 0 0}.kitHeading strong{background:#e5f4ec;border-radius:10px;padding:10px 16px;color:#10573f;font-size:20px}
+ .kitHeading span{font-size:15px;color:#395e54}.kitScroll .kitSum{font-weight:600;font-variant-numeric:tabular-nums}
  `
  const wrap=el('div','','kitScroll'),table=el('table'),head=el('thead'),header=el('tr'),bar=el('div','','kitOps')
  table.setAttribute('aria-label',personalLists[key]+'明细')
  const summary=el('strong')
  bar.append(summary,button('保存清单修改',()=>commit(draft)),note)
  box.append(style,bar,wrap);wrap.append(table);table.append(head);head.append(header)
- for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',12],['推荐款与备注',34],['购买链接',17]]){
+ for(const [label,width] of [['物品',15],['进度',12],['数量',10],['参考单价（元）',13],['价格总计（元）',13],['推荐款与备注',37]]){
   const h=el('th',label);h.scope='col';h.style.width=width+'%';header.append(h)
  }
  const isDoc=t=>t.group==='入院证件'
- const counts=[]
+ const counts=[],totals=new Map()
+ const money=cents=>(cents/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})
+ function updatePrices(){
+  let sum=0,paid=0,missing=0,missingPaid=0
+  for(const [item,output] of totals){
+   const qty=String(item.qty??'').trim().match(/^(\d+(?:\.\d+)?)\s*[\u4e00-\u9fffA-Za-z]*$/)
+   const price=String(item.price??'').trim()
+   const cents=qty&&/^\d+(?:\.\d{1,2})?$/.test(price)?Math.round(Number(qty[1])*Math.round(Number(price)*100)):NaN
+   if(!Number.isSafeInteger(cents)){
+    output.textContent='—';missing++;if(item.done)missingPaid++;continue
+   }
+   output.textContent=money(cents);sum+=cents;if(item.done)paid+=cents
+  }
+  const label=(amount,n)=>'¥'+money(amount)+(n?'（'+n+' 项待补）':'')
+  budget.textContent='全部购齐预算 '+label(sum,missing)
+  purchased.textContent='已购买合计 '+label(paid,missingPaid)
+ }
  function updateProgress(){
   const products=draft.filter(t=>!isDoc(t)),bought=products.filter(t=>t.done).length
   const docs=draft.filter(isDoc)
   summary.textContent='待准备 '+(products.length-bought)+'　已购买 '+bought+' / '+products.length+(docs.length?'　证件已备齐 '+docs.filter(t=>t.done).length+' / '+docs.length:'')
   progress.value=draft.filter(t=>t.done).length
-  overview.textContent='总进度 '+progress.value+' / '+draft.length+'　'+Math.round(progress.value/draft.length*100)+'%'
+  overview.textContent='总进度 '+progress.value+' / '+draft.length+'　'+Math.round(progress.value/(draft.length||1)*100)+'%'
+  updatePrices()
   for(const fn of counts)fn()
  }
  for(const group of new Set(draft.map(t=>t.group||'其他'))){
@@ -1045,7 +1063,7 @@ function renderPersonalList(root,key){
     if(tag==='textarea')field.rows=k==='remark'?3:2
     if(k==='price')field.inputMode='decimal'
     field.placeholder=text
-    field.oninput=()=>{t[k]=field.value.trim();change()}
+    field.oninput=()=>{t[k]=field.value.trim();change();if(k==='qty'||k==='price')updatePrices()}
     return field
    }
    cell(editField('title','物品','textarea'),'th')
@@ -1063,16 +1081,15 @@ function renderPersonalList(root,key){
    }
    cell(editField('qty','数量'))
    cell(isDoc(t)?el('span','—'):editField('price','价格（元）'))
+   const total=el('span','—','kitSum')
+   if(!isDoc(t))totals.set(t,total)
+   cell(total)
    cell(editField('remark','推荐款与备注','textarea'))
-   if(isDoc(t)){cell(el('span','—'));continue}
-   const linkBox=el('div','','kitUrl'),a=el('a','打开'),field=editField('link','购买链接')
-   a.target='_blank';a.rel='noopener noreferrer'
-   const update=()=>{a.hidden=!validLink(t.link);if(!a.hidden)a.href=t.link;else a.removeAttribute('href')}
-   field.addEventListener('input',update);update();linkBox.append(field,a);cell(linkBox)
+
   }
  }
  updateProgress()
-
+ if(!items.length){bar.remove();wrap.remove();box.append(note,el('p','清单为空，添加第一项后即可修改进度。'))}
 }
 function render(){
  if(tab==='life')tab='daily';

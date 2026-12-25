@@ -27,6 +27,12 @@ function renderSavingsBoard(root,model,today){
  const past=el('details'),caption=el('summary'),notice=el('p','','muted')
  notice.setAttribute('role','status')
  past.append(caption);box.append(notice,past)
+ const labels=new Map()
+ function renumber(){
+  let n=0
+  for(const d of list.querySelectorAll(':scope > details'))labels.get(d)('第 '+(++n)+' 期')
+  for(const d of past.querySelectorAll(':scope > details'))labels.get(d)('历史记录')
+ }
  function place(d,r){
   const archived=r.closed||Boolean(r.date&&r.date<=today&&r.actual!==null)
   const target=archived?past:list
@@ -38,6 +44,7 @@ function renderSavingsBoard(root,model,today){
   past.hidden=!count
   caption.textContent='历史到期记录 · '+count+' 条'
   if(moved){
+   renumber()
    notice.textContent=r.p.title+(archived?' 已保存并移入历史到期记录。':' 已移回每期详情。')
    if(archived)past.open=true
    d.open=true
@@ -49,7 +56,9 @@ function renderSavingsBoard(root,model,today){
  function product(r){
   const period=r.closed?'历史记录':'第 '+r.period+' 期',date=r.date||'日期待确认';
   const d=el('details');d.dataset.savingsIndex=String(r.index);d.open=expanded.has(r.index);d.ontoggle=()=>{if(d.open)expanded.add(r.index);else expanded.delete(r.index);};
-  d.append(el('summary',period+' · '+date+' · '+r.p.title+' · '+money(r.amount)));place(d,r);
+  const name=el('summary'),number=el('b')
+  name.append(number,document.createTextNode(' · '+date),el('span',' · '+r.p.title+' · '+money(r.amount),'period-line'))
+  d.append(name);place(d,r);
   const g=el('dl','','savings-fields');d.append(g);
   // Read in order: investment and timing, then expected results, then actual results.
   for(const [k,v] of [['登记本金',money(r.amount)],['购入日期',r.bought||'待确认'],['计划取出日',date],['周期',r.cycleDays===null?'待确认':r.cycleDays.toLocaleString('zh-CN')+' 天'],['预计收益',money(r.expected)],['预计年收益率',pct(r.expectedAnnualPct)]]){const row=el('div');row.append(el('dt',k),el('dd',v));g.append(row);}
@@ -71,9 +80,16 @@ function renderSavingsBoard(root,model,today){
   },'primary');save.dataset.dashboardAction='savings-return';save.setAttribute('aria-label',period+' 保存收益');
   const row=el('div','','savings-save-row');row.append(save,message);editor.append(row);
   const comparison=el('p',r.expected!==null&&r.actual!==null?'实际收益较预计 '+money(r.actual-r.expected)+'。':'','muted');d.append(comparison);
+  labels.set(d,label=>{
+   number.textContent=label
+   values.actual.setAttribute('aria-label',label+' 实际收益')
+   values.actualRate.setAttribute('aria-label',label+' 实际收益率')
+   save.setAttribute('aria-label',label+' 保存收益')
+  })
   if(r.p.notes)d.append(el('p',r.p.notes,'content-note'));
  }
  for(const r of s.records)product(r);
+ renumber()
 
 }
 function renderSavingsImport(root){

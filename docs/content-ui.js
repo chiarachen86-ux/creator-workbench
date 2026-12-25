@@ -156,6 +156,7 @@ function topicPostsDialog(topic){
     link.href=post.url;link.target='_blank';link.rel='noopener noreferrer'
     section.append(link)
    }
+   if(!dashboardOnly&&draft) section.append(action("编辑关联稿件",()=>{dlg.close();openWorkflow("drafts",draft.id)},"primary"))
    body.append(section)
   }
   body.scrollTop=0

@@ -350,10 +350,10 @@ function workRows(model,apple,pending,today){
  for(const list of Object.values(model.weeks))for(const t of list){
   if(t.date!==today||/^[^｜|]+[｜|]/.test(t.title)&&!/^事业工作[｜|]/.test(t.title))continue
   const r=get(t.title.replace(/^事业工作[｜|]/,''))
-  r.task=t;r.done=!!t.done;r.time=t.deadline||''
+  r.task=t;r.done=!!r.done||!!t.done;r.time=t.deadline||''
  }
- for(const x of apple)if(x.group==='事业工作'&&x.kind==='提醒'&&(x.date===today||x.completed===today)){
-  const r=get(x.title);r.phone=x;r.done=!!x.done
+ for(const x of apple)if(x.group==='事业工作'&&x.kind==='提醒'&&(x.date===today||(!x.date&&x.completed===today))){
+  const r=get(x.title);r.phone=x;r.done=!!r.done||!!x.done
  }
  for(const t of pending)if(t.date===today)get(t.title).topic=t
  return [...rows.values()]
@@ -369,14 +369,14 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
  const desk=el('div','','workdesk'),left=el('div'),right=el('div')
  const row=()=>el('div','','wdrow'),line=row(),controls=row(),msg=el('p','','wdmsg')
  const records=workRows(model,apple,w.pending,today)
- const pending=records.filter(x=>!x.done).sort((a,b)=>Number(!!b.task?.priorityWork)-Number(!!a.task?.priorityWork)),done=records.filter(x=>x.done)
+ const pending=records.filter(x=>!x.done).sort((a,b)=>Number(!!b.task?.priorityWork)-Number(!!a.task?.priorityWork))
  const format=n=>n<60?n+' 分钟':Math.floor(n/60)+' 小时'+(n%60?' '+n%60+' 分钟':'')
  const clock=t=>new Date(t+28800000).toISOString().slice(11,16)
  const wdButton=(label,run,cls)=>{const b=action(label,run,cls);b.dataset.dashboardAction='savings-return';return b}
  const field=(type,aria)=>{const i=el('input');i.type=type;i.dataset.dashboardInput='savings-return';i.setAttribute('aria-label',aria);return i}
  const storageBusy=()=>dirty||unsavedPayload||cloudBusy||cloudChecking
  const statusText=()=>{const at=Math.max(+new Date(data.appleSync?.at||0)||0,data.workPhone?.at||0);return at?'上次手机回传 '+new Date(at).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'尚未收到手机回传'}
- line.append(el('h2','今日待办'),el('small',today+'　待办 '+pending.length+'　完成 '+done.length))
+ line.append(el('h2','今日待办'),el('small',today+'　待办 '+pending.length))
  const syncInfo=el('small',statusText())
  syncInfo.className='phone-refresh-info'
  syncInfo.setAttribute('role','status')
@@ -393,8 +393,6 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   if(!note)return
   const latest=Math.max(+new Date(data.appleSync?.at||0)||0,data.workPhone?.at||0)
   note.textContent+=(latest>previous?' · 已更新手机状态':' · 暂无新回传，请在 iPhone 运行「人生同步 1」后再刷新')
-  const finished=document.querySelector('.workdesk .phone-done')
-  if(finished)finished.open=true
  }
  line.append(wdButton('刷新',refreshPhone))
  left.append(line,syncInfo)
@@ -406,7 +404,8 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
   const alarm=field('checkbox',r.title+' 生成闹钟'),label=el('label'),when=el('span',r.time?'截止':'全天')
   alarm.checked=!!time.value&&r.task?.alarm!==false;label.append(alarm,'闹钟');label.hidden=!time.value
   time.onchange=()=>{when.textContent=time.value?'截止':'全天';alarm.checked=!!time.value;label.hidden=!time.value;check.checked=true}
-  top.append(check,el('b',r.title,'wdgrow'))
+  const syncLabel=el('label');syncLabel.append(check,'同步')
+  top.append(syncLabel,el('b',r.title,'wdgrow'))
   const state=r.phone?'手机已有':r.task?.phoneAt?'手机已确认':r.task?.sendToPhone?'待手机执行':r.topic&&!r.task?'待转为工作任务':'待发送'
   tools.append(el('small',state))
   const priority=field('checkbox','重点 '+r.title),star=el('label')
@@ -490,7 +489,6 @@ function renderWorkDesk(focus,model,days,today,apple,w,events,start,end){
  guide.className='wdguide'
  controls.append(wdButton('手动同步',()=>store(true),'primary'),wdButton('读取手机结果',refreshPhone))
  left.append(controls,el('small','勾选后发送至手机队列。全天任务不设闹钟。'),msg,guide)
- if(done.length){const d=el('details');d.className='phone-done';d.append(el('summary','已完成 · '+done.length));for(const x of done)d.append(el('p','✓ '+x.title));left.insertBefore(d,add)}
  const until=Math.min(Date.now(),end),timed=events.filter(e=>!e.free&&!e.deadline&&!e.allDay)
  const mins=workTime(timed,start,until)
  const calendarInfo=el('small',statusText()),heading=row()

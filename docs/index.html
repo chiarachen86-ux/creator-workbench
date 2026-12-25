@@ -204,7 +204,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
 <script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261220-accounts2"></script>
 <script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=topic-posts-2"></script>
-<script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=period-copy-1"></script>
+<script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=maturity-1"></script>
 <script>
 'use strict';
 const lists={
@@ -266,7 +266,9 @@ function renderFinance(root){
   if(!model||!form.reportValidity())return
   if([...form.querySelectorAll('input')].some(i=>!i.checkValidity()))return
   if(model.bills.some(b=>!b.date||b.amount===''||!b.kind)||model.plans.some(p=>!p.title?.trim())){msg.textContent='请补全账单日期、金额、用途和产品名称';return}
-  if(await persist({...data,financeDesk:model})){window.financeMonth=month;render()}
+  let next
+  try{next=withMaturityReminders(data,model)}catch(error){msg.textContent=error.message;return}
+  if(await persist(next)){window.financeMonth=month;render()}
  },'primary')
  const pick=el('input');pick.type='month';pick.value=month;pick.setAttribute('aria-label','核算月份')
  pick.onchange=()=>{if(pick.value){month=pick.value;window.financeMonth=month;draw()}}
@@ -317,7 +319,7 @@ function renderFinance(root){
   if(view==='daily'){body.prepend(el('p','日常收支单独核算，实际收入联动本月36期到期收益；专户本金不计入收入或日常可用余额。','muted'));update();return}
   body.append(el('h3','36 期存款与理财'),review)
   const plans=details(body,'全部产品 · '+model.plans.length+' 条')
-  plans.append(el('p','原表日期可能是合同到期日或计划取出日，核实后分别填写。仅按实际到账日统计收益。'),action('新增产品',()=>addRow(model.plans,{title:'',kind:'定存',fresh:true})))
+  plans.append(el('p','原表日期可能是合同到期日或计划取出日，核实后分别填写。仅按实际到账日统计收益。'),action('新增产品',()=>addRow(model.plans,{title:'',kind:'定存',maturityId:crypto.randomUUID(),fresh:true})))
   const matured=p=>p.kind==='已到期'||Boolean(p.due&&p.due<=today)
   const productRows=[]
   function orderProducts(){
@@ -684,6 +686,7 @@ function renderLife(root){
  wrap.append(i);parent.append(wrap);return i
  }
  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())
+ renderMaturityReminders(box,data,today)
  dailyWork(model,today,2)
  const block=(title,parent=form)=>{
    const d=el('details');d.append(el('summary',title));parent.append(d);return d

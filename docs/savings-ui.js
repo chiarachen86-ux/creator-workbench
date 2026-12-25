@@ -1,4 +1,54 @@
 'use strict';
+function withMaturityReminders(db,financeDesk){
+ const plans=financeDesk.plans.filter(p=>p.maturityId)
+ const ids=new Set((db.financeDesk?.plans||[]).map(p=>p.maturityId).filter(Boolean))
+ if(!plans.length&&!ids.size)return {...db,financeDesk}
+ const board=structuredClone(db.lifeBoard||{areas:{},months:{},weeks:{}})
+ const weeks=board.weeks??={},old=new Map()
+ for(const p of plans)ids.add(p.maturityId)
+ for(const [key,rows] of Object.entries(weeks)){
+  weeks[key]=rows.filter(t=>{
+   if(!ids.has(t.maturityId))return true
+   old.set(t.maturityId,t)
+   return false
+  })
+ }
+ for(const p of plans){
+  if(p.kind==='已到期')continue
+  const date=CreatorSavings.day(p.due)||CreatorSavings.day(p.plan)
+  if(!date||date<=(p.bought||''))throw Error('请核对「'+p.title+'」的到期日或计划取出日，日期须晚于购入日。')
+  const monday=new Date(date+'T00:00:00Z')
+  monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7)
+  const week=monday.toISOString().slice(0,10),prior=old.get(p.maturityId)
+  const title='财富管理｜'+(p.kind==='定存'?'存款':'理财')+'到期 · '+p.title.trim()
+  const task={maturityId:p.maturityId,area:'财富管理',title,date,deadline:'',alarm:false,sendToPhone:false,done:prior?.date===date&&!!prior.done}
+  ;(weeks[week]??=[]).push(task)
+ }
+ return {...db,financeDesk,lifeBoard:board}
+}
+function renderMaturityReminders(root,db,today){
+ const due=Object.values(db.lifeBoard?.weeks||{}).flat().filter(t=>t.maturityId&&!t.done&&t.date<=today).sort((a,b)=>a.date.localeCompare(b.date))
+ if(!due.length)return
+ const panel=el('section','','maturity-reminders')
+ panel.append(el('h3','财富管理 · 到期提醒'))
+ for(const t of due){
+  const row=el('div','','lifeRow'),note=el('small')
+  const done=action('标记完成',async()=>{
+   if(dirty||cloudBusy||unsavedPayload){note.textContent='请先处理未保存的修改。';return}
+   const board=structuredClone(data.lifeBoard)
+   const task=Object.values(board.weeks).flat().find(x=>x.maturityId===t.maturityId&&x.date===t.date)
+   if(!task)return
+   task.done=true
+   if(await saveCloud({...data,lifeBoard:board}))render()
+   else note.textContent='尚未同步，请查看云端提示。'
+  })
+  done.dataset.dashboardAction='savings-return'
+  row.append(el('b',(t.date===today?'今天':t.date)+' · 全天 · '+t.title.slice(5)),done,note)
+  panel.append(row)
+ }
+ root.insertBefore(panel,root.children[1]||null)
+}
+
 function renderSavingsBoard(root,model,today){
  const s=CreatorSavings.summary(model.plans,today),box=el('div','','savings-board');root.append(box);
  const money=c=>c===null?'待确认':(c/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元';
@@ -55,6 +105,8 @@ function renderSavingsBoard(root,model,today){
   field('amount','登记本金（元）','number',p.amount,true).min='0.01'
   field('bought','购入日期','date',p.bought||today,true)
   field('plan','计划取出日','date',source?.date,true)
+  field('due','合同到期日（选填）','date','')
+  form.append(el('small','自动创建全天到期提醒。未填合同到期日时使用计划取出日。'))
   field('expected','预计收益（元）','number',p.expected)
   field('expectedRate','预计年收益率（%）','number',rate==null||rate===''?'':Number((Number(rate)*100).toFixed(8)))
   field('notes','备注','text',p.notes)
@@ -77,11 +129,12 @@ function renderSavingsBoard(root,model,today){
    if(plans.some(x=>x.title===item.title&&Number(x.amount)===Number(item.amount)&&x.bought===item.bought&&(x.plan||x.due||x.original)===item.plan)&&!confirm('已有同名、同金额和同日期的记录，仍要新增一笔吗？'))return
    submit.disabled=cancel.disabled=true
    try{
-    const next={...data,financeDesk:{...data.financeDesk,plans:[...plans,item]}}
+    item.maturityId=crypto.randomUUID()
+    const next=withMaturityReminders(data,{...data.financeDesk,plans:[...plans,item]})
     if(!await saveCloud(next)){msg.textContent='未能同步，请保留填写内容并查看云端提示。';return}
     dlg.close();expanded.add(plans.length);render()
     root.querySelector('[data-savings-index="'+plans.length+'"]')?.scrollIntoView({block:'center'})
-   }finally{submit.disabled=cancel.disabled=false}
+   }catch(error){msg.textContent=error.message}finally{submit.disabled=cancel.disabled=false}
   }
   dlg.showModal()
  }
@@ -134,6 +187,10 @@ function renderSavingsBoard(root,model,today){
   for(const [k,v] of [['登记本金',money(r.amount)],['购入日期',r.bought||'待确认'],['计划取出日',date],['周期',r.cycleDays===null?'待确认':r.cycleDays.toLocaleString('zh-CN')+' 天'],['预计收益',money(r.expected)],['预计年收益率',pct(r.expectedAnnualPct)]]){const row=el('div');row.append(el('dt',k),el('dd',v));g.append(row);}
   const phase=!r.date?'排期待确认':r.date<=today?'已到计划取出日':r.date<=s.year?'计入未来12个月预计收益':r.date<=s.nextYear?'计入一年后的12个月预计收益':'计划取出月份：'+r.date.slice(0,7);
   d.append(el('p',phase,'savings-phase'));
+  if(r.p.maturityId){
+   const task=Object.values(data.lifeBoard?.weeks||{}).flat().find(t=>t.maturityId===r.p.maturityId)
+   if(task)d.append(el('p','到期提醒 · '+task.date+' · '+(task.done?'已完成':'全天'),'muted'))
+  }
   const editor=el('div','','savings-return-editor'),inputs=el('div','','savings-return-inputs'),values={};editor.append(inputs);d.append(editor);
   const message=el('span');let rateMode=r.p.actualRateMode==='auto'||r.p.actualRate==null||r.p.actualRate===''?'auto':'manual';
   const computedRate=()=>{const v=CreatorSavings.calculateActualRate(r.p,values.actual.value);return v===null?'':v.toFixed(2);};

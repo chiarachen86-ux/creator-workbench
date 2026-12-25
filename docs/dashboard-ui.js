@@ -1,7 +1,8 @@
 'use strict';
 // This selects a presentation mode, never an authorization role. Both modes use
 // the same authenticated account, RLS and version-checked cloud save.
-const dashboardOnly=new URLSearchParams(location.search).get('manage')!=='1';
+const manageMode=new URLSearchParams(location.search).get('manage');
+const dashboardOnly=manageMode===null?!window.matchMedia('(max-width: 760px), (pointer: coarse)').matches:manageMode!=='1';
 function renderDailyBoard(root){
  renderLife(root);hubReminders(root);
  const focus=root.querySelector('.workFocus');

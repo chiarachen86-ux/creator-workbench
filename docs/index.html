@@ -107,7 +107,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .platform-tabs button[data-platform].platform-selected{outline:2px solid #173e34;outline-offset:2px;box-shadow:none}
 .platform-tabs{padding:5px;gap:10px}
 #content-drafts .tag[data-platform]:not([data-platform=""]){background:var(--platform-bg,#edf4ef);color:var(--platform-ink,#234837)}
-@media(max-width:760px){
+@media(max-width:760px),(max-height:450px) and (pointer:coarse){
  header{padding:14px 16px}header h1{font-size:23px}header p{display:none}
  #workspace,#main,#tabs,#cloud-panel,#main section,#main article,#main form,#main label{min-width:0;max-width:100%;overflow-wrap:anywhere}
  #cloud-panel{margin:10px 12px;padding:12px}
@@ -135,6 +135,65 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
  #main .kitScroll td:last-child{text-align:right}
  #main .kitHeading strong{font-size:16px;padding:8px}
 }
+.life summary span.period-line{float:none;color:inherit}
+@media(max-width:760px),(max-height:450px) and (pointer:coarse){
+ html{-webkit-text-size-adjust:100%}
+ body{padding-bottom:env(safe-area-inset-bottom)}
+ #main,#tabs{padding-inline:12px}
+ #tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding-block:6px}
+ #tabs button{min-height:44px;font-size:14px;letter-spacing:0;padding:4px 0;margin:0}
+ #main .grid,#main .content-columns,#main .workdesk,#main .editor-form{grid-template-columns:minmax(0,1fr)}
+ #main .workFocus,#main .content-panel,#main .workdesk>div{padding:10px}
+ #main .workdesk textarea.wdgrow,#main .list-tools input{flex:1 0 100%;width:100%;max-width:none}
+ #main .workdesk .wdtask .wdrow+.wdrow{margin-left:0}
+ #main .workdesk textarea.wdgrow{min-height:84px}
+ #main input:not([type=checkbox],[type=radio]),#main select,#main textarea,dialog input,dialog select,dialog textarea{font-size:16px!important;min-width:0;max-width:100%}
+ #main button,#main select,#cloud-panel button,dialog button{min-height:44px}
+ #main button{max-width:100%}
+ #main .list-tools select,#main .list-tools button{flex:1 1 42%;width:auto;margin:0}
+ #main .platform-tabs{flex-wrap:wrap;gap:5px;padding:4px}
+ #main .platform-tabs button{padding:6px 10px;font-size:14px}
+ #main .list-records>h2{font-size:22px}
+ #main #content-topics article>button[aria-haspopup]{flex-basis:100%!important}
+ #content-drafts article>div[data-record-id]{grid-template-columns:minmax(0,1fr) auto!important}
+ #content-drafts article>div[data-record-id]>select{grid-row:2;grid-column:1/-1;width:100%!important}
+ #main .kitHeading{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #main .kitHeading h2{grid-column:1/-1}
+ #main .kitHeading:not(.shoppingAmounts)>:not(h2){grid-column:1/-1}
+ #main .shoppingAmounts strong{white-space:pre-line;align-self:stretch;font-size:14px;font-variant-numeric:tabular-nums;line-height:1.7;padding:7px 2px;text-align:center;margin:0}
+ #main .shoppingAmounts strong::first-line{font-size:13px;font-weight:500}
+ #main .kitOps strong{font-size:16px;line-height:1.65}
+ #main .kitOps{gap:6px}
+ #main .kitScroll{max-height:none;overflow:visible}
+ #main .kitScroll .kitGroup th{font-size:14px;line-height:1.65}
+ #main .kitScroll td:last-child:not(:has(button)){text-align:left}
+ #main .kitScroll textarea{height:auto}
+ #main .savings-fields,#main .savings-return-inputs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #main .savings-periods,#main .savings-matured,#main .savings-board details{padding:10px}
+ #main .savings-board summary{font-size:15px;line-height:1.7;white-space:normal;overflow-wrap:anywhere}
+ #main .savings-board summary .period-line{display:block;font-size:14px;color:#42655c;float:none}
+ #main :is(.savings-matured,.list-records) .table-scroll:has(>.data-table){max-height:none;overflow:visible}
+ #main :is(.savings-matured,.list-records) .data-table{display:block;min-width:0;white-space:normal}
+ #main :is(.savings-matured,.list-records) .data-table tbody{display:block}
+ #main .savings-matured thead,#main .list-records .data-table thead th:not(:first-child){display:none}
+ #main .list-records .data-table thead th:first-child{display:flex;align-items:center;width:auto;gap:8px}
+ #main .list-records .data-table thead th:first-child:after{content:'选择本页';white-space:nowrap}
+ #main :is(.savings-matured,.list-records) .data-table tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 0;border-bottom:1px solid #c9ddd5}
+ #main :is(.savings-matured,.list-records) .data-table tbody td{display:block;height:auto;width:auto;min-width:0;max-width:none;position:static;text-align:left;padding:0;border:none;white-space:normal;overflow-wrap:anywhere}
+ #main .savings-matured tbody td:first-child,#main .list-records .data-table tbody td:is(:first-child,.title-cell,:nth-child(5)){grid-column:1/-1}
+ #main .list-records .data-table tbody td:first-child:not([colspan]){grid-row:1;align-self:center;width:30px;z-index:3;position:relative}
+ #main .list-records .data-table tbody td.title-cell{grid-row:1;padding-left:32px;z-index:0}
+ #main .list-records .data-table input[type=checkbox]{width:22px;height:22px}
+ #main .data-table :is(.title-button,.tag,.savings-product-link){white-space:normal;overflow-wrap:anywhere;max-width:100%;text-align:left}
+ #main .data-table td:before{display:block;color:#587268;font-size:12px}
+ #main .list-records .data-table td[data-label]:not(.title-cell):before{content:attr(data-label)}
+ #main .savings-matured td:nth-child(2):before{content:'实际收益（元）'}
+ #main .savings-matured td:nth-child(3):before{content:'周期（天）'}
+ #main .savings-matured td:nth-child(4):before{content:'实际收益率'}
+ dialog[open]{max-width:94vw!important;max-height:90dvh!important;padding:14px!important;overflow:auto;overscroll-behavior:contain}
+}
+@media(max-width:355px){#tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#main .kitHeading{grid-template-columns:1fr}}
+@media(max-height:450px) and (pointer:coarse){#tabs{grid-template-columns:repeat(8,minmax(0,1fr))}header{padding:10px 16px}header p{display:none}}
 </style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
 <h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。手机和电脑请使用同一工作台账号。</p>
@@ -145,7 +204,7 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
 <script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261220-accounts2"></script>
 <script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=topic-posts-2"></script>
-<script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=history-1"></script>
+<script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=periods-2"></script>
 <script>
 'use strict';
 const lists={
@@ -1236,6 +1295,7 @@ function renderPersonalList(root,key){
    breakdown.textContent=budget.textContent+'　当前计划预算 '+label(sum,missing)+'（待准备＋已准备）'
   }
   purchased.textContent=(buy?'已准备 ':'已购买合计 ')+label(paid,missingPaid)
+  if(buy)for(const amount of [heldAmount,remaining,purchased])amount.textContent=amount.textContent.replace(' ','\n')
  }
  function updateProgress(){
   const active=draft.filter(t=>!buy||!t.paused),paused=draft.length-active.length
@@ -1387,7 +1447,11 @@ function render(){
    if(await persist(next)){edit=null;workflowSeed=null;if(['assets','topics','drafts'].includes(list))tab='content';render()}
  };
  records.append(el('h2',isList?'数据一览':spec.title));
- if(isList)renderListTable(records);
+ if(isList){
+  renderListTable(records)
+  const table=records.querySelector('.data-table')
+  if(table)for(const cell of table.querySelectorAll('tbody td:not(:first-child)'))cell.dataset.label=table.tHead.rows[0].cells[cell.cellIndex].textContent
+ }
  if(tab==='topics'){
    const w=el('input');w.type='date';w.value=week;w.setAttribute('aria-label','选择一周内任意日期');w.onchange=()=>{week=w.value;render()};
    const label=el('label','按周筛选（周一至周日）');label.append(w);records.append(label);

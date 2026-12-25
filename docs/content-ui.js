@@ -106,6 +106,73 @@ function topicControl(label,fn,cls){
  button.dataset.dashboardAction='content-trash'
  return button
 }
+function topicPostsDialog(topic){
+ const entries=[]
+ for(const draft of data.drafts.filter(d=>d.topic===topic.id)){
+  const rows=hubRows(data,draft)
+  for(const post of data.posts.filter(p=>p.draft===draft.id&&!p.platform))rows.push({post})
+  if(!rows.length)rows.push({target:{}})
+  for(const {post,target} of rows)entries.push({draft,post,source:post||target})
+ }
+ const linked=topic.publishedPost&&data.posts.find(p=>p.id===topic.publishedPost)
+ if(linked&&!entries.some(e=>e.post===linked)){
+  entries.push({draft:data.drafts.find(d=>d.id===linked.draft),source:linked,post:linked})
+ }
+ const groups=new Map()
+ for(const entry of entries){
+  const platform=entry.source.platform||'未指定平台'
+  if(!groups.has(platform))groups.set(platform,[])
+  groups.get(platform).push(entry)
+ }
+ const dlg=el('dialog'),head=el('div'),nav=el('div'),body=el('div')
+ dlg.setAttribute('aria-label','各平台帖子内容')
+ dlg.style.cssText='width:min(680px,94vw);max-height:86dvh;padding:20px;border:1px solid #c9dfd4;border-radius:16px;color:#153c32;overflow-wrap:anywhere'
+ head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:18px'
+ const close=topicControl('关闭',()=>dlg.close())
+ close.style.flexShrink='0'
+ head.append(el('strong',topic.title),close)
+ nav.style.cssText='display:flex;flex-wrap:wrap;gap:10px;margin:16px 2px'
+ body.style.cssText='max-height:55dvh;overflow:auto;overscroll-behavior:contain'
+ function show(platform){
+  for(const b of nav.children){
+   const selected=b.dataset.platform===platform
+   b.setAttribute('aria-pressed',String(selected))
+   b.style.outline=selected?'2px solid #175845':'none'
+  }
+  body.replaceChildren()
+  for(const {draft,source,post} of groups.get(platform)){
+   const section=el('section')
+   section.style.cssText='border-top:1px solid #d5e3dd;padding:14px 0'
+   const status=post?(hubPublished(post)?'已发布':post.status):'稿件'
+   section.append(el('small',[source.account,status,source.date].filter(Boolean).join(' · ')),el('h3',source.title||draft?.title||topic.title))
+   const text=el('p',source.body||draft?.body||'尚未保存正文。')
+   text.style.cssText='white-space:pre-wrap;line-height:1.8;user-select:text'
+   if(!source.body&&draft?.body) section.append(el('small','关联稿件正文','muted'))
+   section.append(text)
+   const tags=source.tags||draft?.tags
+   if(tags?.length)section.append(el('p',Array.isArray(tags)?tags.join(' '):tags,'muted'))
+   if(/^https?:\/\//i.test(post?.url||'')){
+    const link=el('a','查看原帖')
+    link.href=post.url;link.target='_blank';link.rel='noopener noreferrer'
+    section.append(link)
+   }
+   body.append(section)
+  }
+  body.scrollTop=0
+ }
+ for(const platform of groups.keys()){
+  const b=topicControl(platform,()=>show(platform),'tag')
+  b.dataset.platform=platform
+  b.style.cssText='cursor:pointer;border:0;padding:8px 14px;outline-offset:2px;margin:0'
+  nav.append(b)
+ }
+ if(entries.length)show(entries.find(e=>e.post&&hubPublished(e.post))?.source.platform||groups.keys().next().value)
+ else body.append(el('p','还没有关联帖子。请在「内容制作」中为这个选题添加稿件并选择平台。','muted'))
+ dlg.append(head,nav,body)
+ dlg.onclose=()=>dlg.remove()
+ document.body.append(dlg)
+ dlg.showModal()
+}
 function topicDialog(record){
  const dlg=el('dialog'),form=el('form'),note=el('p','','muted')
  dlg.style.cssText='width:min(420px,94vw);border:1px solid #c9dfd4;border-radius:16px;padding:24px'
@@ -226,7 +293,10 @@ function renderContentHub(root){
     tag.style.cssText+=';flex-shrink:0;cursor:pointer;border:0;padding:6px 10px;white-space:nowrap';
     const remove=topicControl('删除',()=>topicDialog(first),'topic-delete')
     remove.setAttribute('aria-label','删除选题：'+first.title)
-    const name=el('span',first.title);name.style.cssText='flex:1;min-width:70px;overflow-wrap:anywhere'
+    const name=topicControl(first.title,()=>topicPostsDialog(first))
+    name.title='查看各平台帖子内容'
+    name.setAttribute('aria-haspopup','dialog')
+    name.style.cssText='flex:1;min-width:70px;overflow-wrap:anywhere;white-space:normal;text-align:left;padding:4px 0;border:0;background:transparent;color:#175845;font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:#a4c8ba;text-underline-offset:4px'
     card.style.flexWrap='wrap';card.append(name,tag,remove);panel.append(card);continue;
    }
    if(list==='assets'){

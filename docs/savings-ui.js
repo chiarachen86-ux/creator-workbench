@@ -24,11 +24,32 @@ function renderSavingsBoard(root,model,today){
  drawMatured();
  if(s.missingForecast)box.append(el('p',s.missingForecast+' 期缺少计划取出日或预计收益，尚未计入估算。','savings-note'));
  const list=el('section','','savings-periods');list.append(el('h3','每期详情'));box.append(list);
+ const past=el('details'),caption=el('summary'),notice=el('p','','muted')
+ notice.setAttribute('role','status')
+ past.append(caption);box.append(notice,past)
+ function place(d,r){
+  const archived=r.closed||Boolean(r.date&&r.date<=today&&r.actual!==null)
+  const target=archived?past:list
+  if(d.parentElement===target)return
+  const moved=!!d.parentElement
+  const following=[...target.children].find(node=>Number(node.dataset.savingsIndex)>r.index)
+  target.insertBefore(d,following||null)
+  const count=past.children.length-1
+  past.hidden=!count
+  caption.textContent='历史到期记录 · '+count+' 条'
+  if(moved){
+   notice.textContent=r.p.title+(archived?' 已保存并移入历史到期记录。':' 已移回每期详情。')
+   if(archived)past.open=true
+   d.open=true
+   d.scrollIntoView({block:'nearest'})
+  }
+ }
+ past.hidden=true
  const expanded=window.savingsExpanded||(window.savingsExpanded=new Set());
- function product(parent,r){
+ function product(r){
   const period=r.closed?'历史记录':'第 '+r.period+' 期',date=r.date||'日期待确认';
   const d=el('details');d.dataset.savingsIndex=String(r.index);d.open=expanded.has(r.index);d.ontoggle=()=>{if(d.open)expanded.add(r.index);else expanded.delete(r.index);};
-  d.append(el('summary',period+' · '+date+' · '+r.p.title+' · '+money(r.amount)));parent.append(d);
+  d.append(el('summary',period+' · '+date+' · '+r.p.title+' · '+money(r.amount)));place(d,r);
   const g=el('dl','','savings-fields');d.append(g);
   // Read in order: investment and timing, then expected results, then actual results.
   for(const [k,v] of [['登记本金',money(r.amount)],['购入日期',r.bought||'待确认'],['计划取出日',date],['周期',r.cycleDays===null?'待确认':r.cycleDays.toLocaleString('zh-CN')+' 天'],['预计收益',money(r.expected)],['预计年收益率',pct(r.expectedAnnualPct)]]){const row=el('div');row.append(el('dt',k),el('dd',v));g.append(row);}
@@ -44,7 +65,7 @@ function renderSavingsBoard(root,model,today){
    if(Object.values(values).some(i=>!i.reportValidity()))return;
    try{
     const next=CreatorSavings.updateReturns(data,r.index,r.p,{actual:values.actual.value,actualRate:values.actualRate.value,rateMode});
-    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.maturedIncome(data.financeDesk.plans,today).total);message.textContent='已保存';drawMatured();comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
+    if(await saveCloud(next)){r.p=next.financeDesk.plans[r.index];delete editor.dataset.unsaved;dirty=!!box.querySelector('.savings-return-editor[data-unsaved]');actualCard.querySelector('strong').textContent=money(CreatorSavings.maturedIncome(data.financeDesk.plans,today).total);message.textContent='已保存';r.actual=CreatorSavings.summary(data.financeDesk.plans,today).records[r.index].actual;place(d,r);drawMatured();comparison.textContent=values.actual.value!==''&&r.expected!==null?'实际收益较预计 '+money(Math.round(Number(values.actual.value)*100)-r.expected)+'。':'';}
     else message.textContent='尚未同步，请查看上方提示';
    }catch(error){message.textContent=error.message;}
   },'primary');save.dataset.dashboardAction='savings-return';save.setAttribute('aria-label',period+' 保存收益');
@@ -52,8 +73,8 @@ function renderSavingsBoard(root,model,today){
   const comparison=el('p',r.expected!==null&&r.actual!==null?'实际收益较预计 '+money(r.actual-r.expected)+'。':'','muted');d.append(comparison);
   if(r.p.notes)d.append(el('p',r.p.notes,'content-note'));
  }
- for(const r of s.active)product(list,r);
- if(s.history.length){const past=el('details');past.append(el('summary','历史到期记录 · '+s.history.length+' 条'));box.append(past);for(const r of s.history)product(past,r);}
+ for(const r of s.records)product(r);
+
 }
 function renderSavingsImport(root){
  const area=el('details');area.append(el('summary','维护：合并36期更新'));root.append(area);

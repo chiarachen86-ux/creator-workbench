@@ -72,3 +72,18 @@ test('previous week is Monday through Sunday, including across years',()=>{
  assert.deepEqual(flow.weekRange('2026-01-01'),{from:'2025-12-22',to:'2025-12-28'});
  assert.deepEqual(flow.weekRange('2026-12-11',true),{from:'2026-12-05',to:'2026-12-11'});
 });
+test('production groups different titles by topic and keeps platform metrics separate on delete and restore',()=>{
+ const date='2026-01-07';
+ const data={...empty(),topics:[{id:'t',date}],drafts:[{id:'a',topic:'t',title:'A'},{id:'b',topic:'t',title:'B'}],
+  posts:[{id:'p',draft:'a',platform:'平台甲',date},{id:'q',draft:'b',platform:'平台乙',date},{id:'r',draft:'a',date,status:'未发布'}],
+  metrics:[{id:'m',posts:'p',date,views:'100'},{id:'n',posts:'q',date,views:'20'},{id:'o',posts:'r',date,views:'500'}]};
+ const {posts,key}=flow.production(data);
+ assert.equal(posts.length,2);
+ assert.equal(new Set(posts.map(key)).size,1);
+ assert.equal(flow.weeklySummary(data,date).published.length,1);
+ const total=db=>require('../docs/list-data.js').aggregateAccounts({...db,posts:flow.production(db).posts},{}).reduce((sum,x)=>sum+x.total,0);
+ assert.equal(total(data),120);
+ const next=flow.removePosts(data,['p'],'batch');
+ assert.equal(total(next),20);
+ assert.equal(total(flow.restorePosts(next,'batch')),120);
+});

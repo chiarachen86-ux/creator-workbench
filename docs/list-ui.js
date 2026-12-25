@@ -4,13 +4,13 @@ function showRecord(list,id=null,postId=null){
   if(dashboardOnly){dashboardRecord('posts',postId||(list==='posts'?id:data.metrics.find(m=>m.id===id)?.posts));return;}
   openWorkflow(list,id,postId&&!id?CreatorWorkflow.seed(data,'posts',lookup('posts',postId),list):null);
 }
-function renderViewsBars(records,state){
+function renderViewsBars(records,state,source){
   const section=el('section','','platform-comparison');section.setAttribute('aria-label','平台与账号浏览量条形图');
   const heading=el('div','','chart-heading');heading.append(el('h3','平台与账号 · 浏览 / 播放量'));
   const range=el('select');range.setAttribute('aria-label','条形图发文日期范围');
   for(const [value,label] of [['all','全部'],['7d','最近7天'],['6m','最近半年']])range.add(new Option(label,value));
   range.value=state.viewsRange||'all';range.onchange=()=>{state.viewsRange=range.value;render();};heading.append(range);section.append(heading);
-  const rows=CreatorList.aggregateAccounts(CreatorList.filterPeriod(data,state.viewsRange||'all'),state);
+  const rows=CreatorList.aggregateAccounts(CreatorList.filterPeriod(source,state.viewsRange||'all'),state);
   const total=rows.reduce((sum,row)=>sum+row.total,0),fmt=new Intl.NumberFormat('zh-CN');
   section.append(el('p',(rows.some(row=>row.approximate)?'≈':'')+fmt.format(total)+' 次','chart-total'));
   if(rows.length){
@@ -58,12 +58,23 @@ function renderListTable(records){
   tools.append(action(reviewVisible?'收起帖子复盘':'展开帖子复盘',()=>{reviewVisible=!reviewVisible;render()}));
   records.append(tools);
   if(state.dateFrom||state.dateTo)records.append(action('发文范围：'+(state.dateFrom||'不限')+' 至 '+(state.dateTo||'不限')+' · 清除',()=>{state.dateFrom='';state.dateTo='';reset();}));
-  if(!state.platform)renderViewsBars(records,state);
-  const rows=CreatorList.selectRows(data,{...state,history:state.history});
+  const production=CreatorWorkflow.production(data);
+  const source={...data,posts:production.posts};
+  if(!state.platform)renderViewsBars(records,state,source);
+  if(data.workflowTrash?.length){
+    const trash=el('details');trash.append(el('summary','帖子回收区 · '+data.workflowTrash.length+' 批'));
+    for(const batch of data.workflowTrash){
+      const line=el('p',batch.posts.map(p=>[p.platform,p.account,p.title].filter(Boolean).join(' · ')).join('、')+' ');
+      const restore=action('恢复',()=>hubWrite(()=>CreatorWorkflow.restorePosts(data,batch.id)));
+      restore.dataset.dashboardAction='post-review';line.append(restore);trash.append(line);
+    }
+    records.append(trash);
+  }
+  const rows=CreatorList.selectRows(source,{...state,history:state.history});
   if(reviewVisible&&!state.history)renderPostReviews(records,rows);
   const pages=Math.max(1,Math.ceil(rows.length/state.size));state.page=Math.min(state.page,pages-1);
   const pageRows=rows.slice(state.page*state.size,(state.page+1)*state.size);
-  records.append(el('p','共 '+new Set(rows.map(row=>row.post.id)).size+' 篇内容 · '+rows.length+' 行'+(state.history?' · 按统计日期展开':' · 每篇显示最新一次统计'),'list-count'));
+  records.append(el('p','共 '+new Set(rows.map(row=>production.key(row.post))).size+' 篇内容 · '+rows.length+' 行'+(state.history?' · 按统计日期展开':' · 每篇显示最新一次统计'),'list-count'));
   const batch=el('div','','batch-tools');
   batch.append(el('span','已选 '+state.selected.size+' 篇'));
   const batchAccount=el('select');batchAccount.setAttribute('aria-label','批量设置账号');batchAccount.add(new Option('请选择平台与账号',''));for(const pair of CreatorWorkflow.accountPairs(data,state.platform))batchAccount.add(new Option(pair.platform+' · '+pair.account,JSON.stringify(pair)));batch.append(batchAccount);

@@ -66,7 +66,7 @@ function hubCounts(groups,topics,range){
  const selected=topics.filter(t=>t.date>=range[0]&&t.date<range[1]);
  const ids=new Set(selected.map(t=>t.id)),assets=new Set(selected.flatMap(t=>t.assets||[]));
  return [groups.assets.filter(g=>g.some(a=>assets.has(a.id))).length,selected.length,
-  groups.drafts.filter(g=>g.some(d=>ids.has(d.topic))).length];
+  groups.drafts.filter(g=>g.some(p=>{const date=p.publishedAt?hubDay(new Date(p.publishedAt)):p.date;return date>=range[0]&&date<range[1]})).length];
 }
 function renderHubChart(page,groups){
  const chart=el('div'),head=el('div'),tabs=el('div'),bars=el('div');
@@ -76,7 +76,7 @@ function renderHubChart(page,groups){
  const periods=['本周','本月','本年'];
  const buttons=periods.map(period=>action(period,()=>{hubPeriod=period;draw()}));
  tabs.append(...buttons);head.append(el('strong','内容概览'),tabs);
- const note=el('div','每周目标为 2 个选题、2 个内容。按选题计划日期统计，内容按稿件组计数。','muted');
+ const note=el('div','每周目标为 2 个选题、2 个内容。选题按计划日期统计，内容按实际发布日期统计，同一选题在周期内只计一次。','muted');
  note.style.cssText='font-size:12px;margin-top:12px';
  chart.append(head,bars,note);page.append(chart);
  function draw(){
@@ -106,13 +106,37 @@ function topicControl(label,fn,cls){
  button.dataset.dashboardAction='content-trash'
  return button
 }
-function topicPostsDialog(topic){
+function publicationText(source,draft,title){
+ const tags=source.tags||draft?.tags
+ return [source.title||draft?.title||title,source.body||draft?.body,Array.isArray(tags)?tags.join(' '):tags]
+  .map(part=>part?.trim()).filter(Boolean).join('\n\n')
+}
+function copyPublication(text){
+ const button=topicControl('一键复制',async()=>{
+  try{await navigator.clipboard.writeText(text)}
+  catch{
+   const input=el('textarea')
+   input.readOnly=true;input.value=text;input.setAttribute('aria-label','手动复制文案')
+   button.parentElement.after(input);input.focus();input.select()
+   let copied=false
+   try{copied=document.execCommand('copy')}catch{}
+   if(!copied){button.textContent='请手动复制';input.onblur=()=>{input.remove();button.textContent='一键复制'};return}
+   input.remove()
+  }
+  button.textContent='已复制'
+  setTimeout(()=>{button.textContent='一键复制'},1800)
+ })
+ button.title='复制标题、正文和标签'
+ button.setAttribute('aria-live','polite')
+ return button
+}
+function topicPostsDialog(topic,selectedPlatform){
  const entries=[]
  for(const draft of data.drafts.filter(d=>d.topic===topic.id)){
   const rows=hubRows(data,draft)
   for(const post of data.posts.filter(p=>p.draft===draft.id&&!p.platform))rows.push({post})
   if(!rows.length)rows.push({target:{}})
-  for(const {post,target} of rows)entries.push({draft,post,source:post||target})
+  for(const {post,target} of rows)entries.push({draft,post,target,source:post||target})
  }
  const linked=topic.publishedPost&&data.posts.find(p=>p.id===topic.publishedPost)
  if(linked&&!entries.some(e=>e.post===linked)){
@@ -140,11 +164,37 @@ function topicPostsDialog(topic){
    b.style.outline=selected?'2px solid #175845':'none'
   }
   body.replaceChildren()
-  for(const {draft,source,post} of groups.get(platform)){
+  for(const {draft,source,post,target} of groups.get(platform)){
    const section=el('section')
    section.style.cssText='border-top:1px solid #d5e3dd;padding:14px 0'
    const status=post?(hubPublished(post)?'已发布':post.status):'稿件'
    section.append(el('small',[source.account,status,source.date].filter(Boolean).join(' · ')),el('h3',source.title||draft?.title||topic.title))
+   const actions=el('div','','actions')
+   actions.append(copyPublication(publicationText(source,draft,topic.title)))
+   section.append(actions)
+   if(draft){
+    const published=post&&hubPublished(post)
+    const publish=topicControl(published?'已发布':'发布',async()=>{
+     if(publish.disabled||data.drafts.find(d=>d.id===draft.id)!==draft)return
+     const channel=source.platform||prompt('请输入发布平台')?.trim()
+     if(!channel)return
+     const account=source.account||prompt('请输入'+channel+'发布账号')?.trim()
+     if(!account)return
+     publish.disabled=true
+     const ok=await hubWrite(()=>{
+      const next=hubUpdate(data,draft,{post,target},channel,account,true,new Date())
+      next.topics=next.topics.map(t=>t.id===topic.id&&t.publicationState==='未发布'?{...t,publicationState:'已发布'}:t)
+      return next
+     })
+     if(!ok){publish.disabled=false;return}
+     dlg.close()
+     topicPostsDialog(data.topics.find(t=>t.id===topic.id),channel)
+    },published?'tag':'primary')
+    publish.disabled=!!published
+    publish.title=published?'已登记到内容制作':'仅在工作台登记发布，不会发送到外部平台'
+    actions.append(publish)
+    if(!published)actions.append(el('small','仅登记到内容制作','muted'))
+   }
    const text=el('p',source.body||draft?.body||'尚未保存正文。')
    text.style.cssText='white-space:pre-wrap;line-height:1.8;user-select:text'
    if(!source.body&&draft?.body) section.append(el('small','关联稿件正文','muted'))
@@ -167,7 +217,7 @@ function topicPostsDialog(topic){
   b.style.cssText='cursor:pointer;border:0;padding:8px 14px;outline-offset:2px;margin:0'
   nav.append(b)
  }
- if(entries.length)show(entries.find(e=>e.post&&hubPublished(e.post))?.source.platform||groups.keys().next().value)
+ if(entries.length)show(groups.has(selectedPlatform)?selectedPlatform:entries.find(e=>e.post&&hubPublished(e.post))?.source.platform||groups.keys().next().value)
  else body.append(el('p','还没有关联帖子。请在「内容制作」中为这个选题添加稿件并选择平台。','muted'))
  dlg.append(head,nav,body)
  dlg.onclose=()=>dlg.remove()
@@ -258,9 +308,10 @@ function renderContentHub(root){
   const draft=data.drafts.find(d=>d.imageSource&&d.videoSource&&d.imageSource!==d.videoSource&&assets.some(a=>a.url===d.imageSource)&&assets.some(a=>a.url===d.videoSource));
   if(draft&&!assets.some(a=>pairs.has(a.id)))for(const asset of assets)pairs.set(asset.id,topic);
  }
+ const production=CreatorWorkflow.production(data);
  const groups={
   assets:contentGroups(data.assets,a=>pairs.get(a.id)?.id),
-  drafts:hubDraftGroups(data)
+  drafts:hubDraftGroups(data,production)
  };
  const page=el('section');root.append(page);page.append(el('h2','内容工作台'),el('p',dashboardOnly?'素材 → 每周选题 → 内容制作；在一页查看内容和关联进度。':'素材 → 每周选题 → 内容制作；在一页查看进度、补充素材并继续制作。','muted'));
  renderHubChart(page,groups);hubReminders(page);
@@ -269,7 +320,10 @@ function renderContentHub(root){
  for(const list of ['assets','topics','drafts']){
   const panel=el('section','','content-panel');panel.id='content-'+list;panel.append(el('h3',lists[list].title),list==='topics'?topicControl('＋ 新增选题',()=>topicDialog(null),'primary'):action('＋ 新增'+({assets:'素材',topics:'选题',drafts:'内容'}[list]),()=>openWorkflow(list),'primary'));columns.append(panel);
   let rows=data[list];if(list==='topics'){rows=rows.slice().sort((a,b)=>Number(CreatorWorkflow.topicProgress(data,a).published)-Number(CreatorWorkflow.topicProgress(data,b).published));}
-  if(!rows.length)panel.append(el('p','暂无记录。','muted'));
+  const history=el('details');
+  if(list==='drafts')history.append(el('summary','未关联选题的历史发布记录'));
+  if(list==='drafts'&&!groups.drafts.length)panel.append(el('p','暂无已发布内容。请在选题的平台稿件中点击「发布」。','muted'));
+  if(list!=='drafts'&&!rows.length)panel.append(el('p','暂无记录。','muted'));
   for(const group of groups[list]||rows.map(row=>[row])){
    const card=el('article'),first=group[0];
    card.dataset.recordId=first.id;
@@ -303,10 +357,12 @@ function renderContentHub(root){
    if(list==='assets'){
     renderAssetGroup(card,group,pairs.get(first.id));panel.append(card);continue;
    }
-   hubDraftCard(card,group,pairs);
-   panel.append(card);
+   hubDraftCard(card,group,production);
+   if(production.topicOf(first)||production.drafts.has(first.draft))panel.append(card);
+   else history.append(card);
   }
   if(list==='topics')topicRecovery(panel);
+  if(list==='drafts'&&history.childElementCount>1)panel.append(history);
   if(list==='assets'&&(data.contentTrash||[]).some(t=>t.type==='assets')){const trash=el('details');trash.append(el('summary','素材回收区'));for(const entry of data.contentTrash.filter(t=>t.type==='assets')){const line=el('div');line.append(el('p',entry.record.title));const restore=action('恢复',async()=>{try{if(await saveCloud(CreatorReview.restoreAsset(data,entry.id)))render();}catch(error){alert(error.message);}});restore.dataset.dashboardAction='content-trash';restore.setAttribute('aria-label','恢复素材：'+entry.record.title);line.append(restore);trash.append(line);}panel.append(trash);}
  }
 }
@@ -334,14 +390,8 @@ const hubFields={views:'浏览或播放',likes:'点赞',comments:'评论',saves:
 function hubPending(db,p,today){
  return !!p.reviewDue&&hubPublished(p)&&!db.metrics.some(m=>m.posts===p.id&&m.date>=p.reviewDue&&m.date<=today&&Object.keys(hubFields).some(k=>String(m[k]??'').trim()!==''));
 }
-function hubDraftGroups(db){
- const groups=contentGroups(db.drafts,d=>d.imageSource&&d.videoSource?JSON.stringify([d.imageSource,d.videoSource]):null);
- const complete=new Map(db.drafts.map(draft=>{
-  const rows=hubRows(db,draft);
-  return [draft,rows.length>0&&rows.every(row=>row.post&&hubPublished(row.post))];
- }));
- for(const group of groups)group.sort((a,b)=>Number(complete.get(a))-Number(complete.get(b)));
- return groups.sort((a,b)=>Number(complete.get(a[0]))-Number(complete.get(b[0])));
+function hubDraftGroups(db,{posts,key}=CreatorWorkflow.production(db)){
+ return contentGroups(posts,key);
 }
 function hubRows(db,draft){
  const posts=db.posts.filter(p=>p.draft===draft.id&&p.platform);
@@ -402,6 +452,7 @@ function hubDraftDialog(draft,row){
   dialog.append(el('strong',label),value);
  }
  const links=el('div','','actions');
+ links.append(copyPublication(publicationText(source,draft,draft.title)));
  for(const [label,url] of [['图片素材',draft.imageSource],['视频素材',draft.videoSource],['打开帖子',row.post?.url]]){
   if(!/^https?:\/\//i.test(url||''))continue;
   const link=el('a',label);link.href=url;link.target='_blank';link.rel='noopener noreferrer';links.append(link);
@@ -419,20 +470,19 @@ function hubDraftDialog(draft,row){
  dialog.addEventListener('click',e=>{if(e.target.closest('.workflow-context button'))dialog.close()},{capture:true});
  dialog.onclose=()=>dialog.remove();document.body.append(dialog);dialog.showModal();
 }
-function hubDraftCard(card,group,pairs){
- const owner=group.map(d=>data.topics.find(t=>t.id===d.topic)).find(Boolean)||pairs.get(data.assets.find(a=>a.url&&a.url===group[0].imageSource)?.id);
- card.append(el('strong',owner?.title||(group.length===1?group[0].title:'共用素材')));
- const lines=group.flatMap(draft=>{
-  const rows=hubRows(data,draft);
-  if(!rows.length)rows.push({target:{platform:'',account:''}});
-  return rows.map(row=>({draft,row,done:!!row.post&&hubPublished(row.post)}));
- });
- for(const {draft,row} of lines.sort((a,b)=>Number(a.done)-Number(b.done)))hubControls(card,draft,row);
+function hubDraftCard(card,group,production){
+ const first=group[0],topic=data.topics.find(t=>t.id===production.topicOf(first));
+ card.append(el('strong',topic?.title||production.drafts.get(first.draft)?.title||first.title));
+ for(const post of group){
+  const draft=production.drafts.get(post.draft);
+  if(draft&&post.platform)hubControls(card,draft,{post});
+  else card.append(topicControl([post.platform,post.account,post.title].filter(Boolean).join(' · '),()=>topic?topicPostsDialog(topic,post.platform):draft?hubDraftDialog(draft,{post}):dashboardRecord('posts',post.id)));
+ }
 }
 function hubControls(card,draft,row){
-  const source=row.post||row.target,active=row.post&&hubPublished(row.post);
+  const source=row.post;
   const line=el('div'),select=el('select');
-  line.style.cssText='display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #e0ebe6;cursor:pointer';
+  line.style.cssText='display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid #e0ebe6;cursor:pointer';
   line.dataset.recordId=draft.id;
   const open=()=>hubDraftDialog(draft,row);
   line.onclick=e=>{if(!e.target.closest('button,select,option'))open()};
@@ -441,15 +491,8 @@ function hubControls(card,draft,row){
    control.setAttribute('aria-label',draft.title+' · '+label);
    control.style.cssText='width:auto;min-width:0;max-width:100%;padding:7px 8px;font-size:14px;margin:0;border-radius:8px';
   };
-  let platform=source.platform;
-  if(platform){
+  const platform=source.platform;
    const badge=action(platform,open,'tag');badge.style.cssText='border:0;margin:0;cursor:pointer;padding:7px 9px;min-width:58px;white-space:nowrap';badge.title='查看稿件详情';badge.setAttribute('aria-label','查看'+platform+'稿件详情');badge.dataset.platform=platform;line.append(badge);
-  }else{
-   const platforms=el('select');pick(platforms,'平台');
-   platforms.add(new Option('选择平台',''));
-   for(const v of new Set(['快手','视频号','抖音','小红书','公众号','闲鱼','YouTube',...CreatorWorkflow.accountPairs(data).map(p=>p.platform)]))platforms.add(new Option(v,v));
-   platforms.onchange=()=>{platform=platforms.value;options();};const holder=el('div');holder.append(platforms,action('详情',open));line.append(holder);
-  }
   pick(select,(platform||'发布')+'账号');
   function options(){
    select.replaceChildren(new Option('选择账号',''));
@@ -463,14 +506,7 @@ function hubControls(card,draft,row){
    if(value==='__new__')value=prompt('请输入'+platform+'账号名称')?.trim();
    if(!value||value===source.account||!await update(value,false))options();
   };
-  const toggle=action(active?'已发布':'未发布',async()=>{
-   if(active&&!confirm('将该条记录改回未发布并取消提醒？原有统计会保留。'))return;
-   await update(source.account||'',true);
-  },'tag');
-  toggle.title=active?'点击改回未发布':'点击标记已发布，七天后提醒';
-  toggle.setAttribute('aria-label',[platform,source.account,draft.title,toggle.textContent].filter(Boolean).join(' · '));
-  toggle.style.cssText='margin:0;padding:7px 12px;border:0;border-radius:8px;cursor:pointer;'+(active?'color:#116047;background:#daf5e7':'color:#935610;background:#fff0c8');
-  line.append(select,toggle);card.append(line);
+  line.append(select);card.append(line);
 }
 function hubEntry(post){
  const dialog=el('dialog'),form=el('form'),fields={};
@@ -500,7 +536,7 @@ function hubReminders(root){
  const today=hubDay();
  root.dataset.reviewDay=today;
  root.querySelector(':scope > .hub-due')?.remove();
- const due=data.posts.filter(p=>hubPending(data,p,today)&&p.reviewDue<=today).sort((a,b)=>a.reviewDue.localeCompare(b.reviewDue));
+ const due=CreatorWorkflow.production(data).posts.filter(p=>hubPending(data,p,today)&&p.reviewDue<=today).sort((a,b)=>a.reviewDue.localeCompare(b.reviewDue));
  if(!due.length)return;
  const box=el('section','','hub-due');box.style.cssText='padding:16px;border:1px solid #edd6a3;background:#fffaf0;border-radius:12px;margin-bottom:16px';
  box.append(el('h3','发布满 7 天 · 待录入 '+due.length+' 篇'));

@@ -7,18 +7,30 @@ function reviewInput(form,label,type,value=''){
  const wrap=el('label',label),input=el(type==='textarea'?'textarea':'input');if(type!=='textarea')input.type=type;input.value=value??'';input.setAttribute('aria-label',label);if(type==='number'){input.min='0';input.step='1';}wrap.append(input);form.append(wrap);return input;
 }
 function renderPostReviews(root,rows){
- const section=el('section','','post-reviews');section.append(el('h3','帖子复盘'),el('p','同一稿件发布到多个平台后在一起对照。私信人数按每个平台内去重，广告效果单独统计；不同日期、平台口径和投放条件需要一起考虑。','muted'));root.append(section);
+ const section=el('section','','post-reviews');section.append(el('h3','帖子复盘'),el('p','同一选题的各平台帖子在一起对照。私信人数按每个平台内去重，广告效果单独统计；不同日期、平台口径和投放条件需要一起考虑。','muted'));root.append(section);
  const posts=[...new Map(rows.map(r=>[r.post.id,r.post])).values()],models=posts.map(p=>CreatorReview.review(data,p));
  if(!models.length){section.append(el('p','暂无符合筛选的帖子。'));return;}
  const accountGroups=new Map();for(const r of models){const key=[r.post.platform,r.post.account||'未分配账号'].join(' · ');if(!accountGroups.has(key))accountGroups.set(key,[]);accountGroups.get(key).push(r);}
  const overview=el('details');overview.append(el('summary','账号表现概览（'+accountGroups.size+' 个平台账号）'));
  for(const [name,items] of accountGroups){const known=items.filter(r=>r.values.dmPeople!==null);overview.append(el('p',name+'：'+items.length+' 篇；已填私信的帖子 '+known.length+' 篇；逐帖私信人数之和 '+(known.length?known.reduce((n,r)=>n+r.values.dmPeople,0):'—')+'。同一人跨帖子可能重复，不能当作账号独立人数。'));}section.append(overview);
- const groups=new Map();for(const r of models){const key=r.post.draft?'draft:'+r.post.draft:'post:'+r.post.id;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
+ const production=CreatorWorkflow.production(data);
+ const groups=new Map();for(const r of models){const key=production.key(r.post);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
  for(const items of groups.values()){
-  const group=el('article');group.className='review-group';const draft=data.drafts.find(d=>d.id===items[0].post.draft);group.append(el('h3',draft?.title||items[0].post.title));
-  if(items.length>1)group.append(el('p','同一稿件的 '+items.length+' 条平台发布记录。以下为累计表现，发文日期可能不同。','muted'));
+  const group=el('article');group.className='review-group';const draft=data.drafts.find(d=>d.id===items[0].post.draft);const topic=data.topics.find(t=>t.id===production.topicOf(items[0].post));group.append(el('h3',topic?.title||draft?.title||items[0].post.title));
+  if(items.length>1)group.append(el('p','同一内容的 '+items.length+' 条平台发布记录。以下为累计表现，发文日期可能不同。','muted'));
   for(const r of items){
    const card=el('details');card.className='review-card';card.dataset.postId=r.post.id;const summary=el('summary',[r.post.platform,r.post.account||'未分配账号','浏览 '+reviewFmt(r.values.views),'私信 '+(r.values.dmPeople==null?'待确认':reviewFmt(r.values.dmPeople)+' 人')].join(' · '));card.append(summary);
+   const remove=action('删除',async e=>{
+    e.preventDefault();e.stopPropagation();
+    if(!confirm('从工作台删除「'+r.post.title+'」的 '+[r.post.platform,r.post.account].filter(Boolean).join(' · ')+' 发布记录和统计？看板将重新计算，可在帖子回收区恢复。外部平台原帖不受影响。'))return;
+    remove.disabled=true;
+    if(await hubWrite(()=>CreatorWorkflow.removePosts(data,[r.post.id],crypto.randomUUID())))listStates.posts.selected.delete(r.post.id);
+    else remove.disabled=false;
+   },'topic-delete');
+   remove.dataset.dashboardAction='post-review';
+   remove.setAttribute('aria-label','删除帖子：'+[r.post.platform,r.post.account,r.post.title].filter(Boolean).join(' · '));
+   summary.append(remove);
+   if(r.post.title!==group.querySelector('h3').textContent)card.append(el('p',r.post.title));
    const meta=el('div','','review-meta');meta.append(el('span','发布 '+(r.post.date||'未填')),el('span','数据更新 '+(r.latest?.date||'未统计')));card.append(meta);
    const metrics=(title,fields)=>{const section=el('section','','review-metric-section');section.append(el('h4',title));const grid=el('div','','review-metric-grid');for(const [k,label] of fields){const tile=el('div','','review-metric');tile.append(el('span',label,'review-metric-label'),el('strong',r.values[k]==null?'—':reviewFmt(r.values[k]),'review-metric-value'));if(r.values[k]==null)tile.append(el('small','待确认'));else if(r.dates[k]!==r.latest?.date)tile.append(el('small','截至 '+r.dates[k]));grid.append(tile);}section.append(grid);card.append(section);};
    metrics('内容表现',[['views','浏览 / 播放'],['likes','点赞'],['comments','评论'],['saves','收藏'],['shares','分享']]);

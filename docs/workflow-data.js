@@ -88,6 +88,7 @@
   function restorePosts(data,id){
     const batch=(data.workflowTrash||[]).find(item=>item.id===id);if(!batch)throw new Error('删除记录不存在。');
     for(const list of ['posts','metrics'])if(batch[list].some(row=>data[list].some(item=>item.id===row.id)))throw new Error('相同记录已存在，请先核对，未覆盖现有数据。');
+    if(batch.posts.some(p=>p.draft&&data.posts.some(q=>q.draft===p.draft&&q.platform===p.platform&&q.account===p.account)))throw new Error('该稿件在相同平台和账号已有新记录，请先核对。');
     return {...data,posts:[...data.posts,...batch.posts],metrics:[...data.metrics,...batch.metrics],workflowTrash:data.workflowTrash.filter(item=>item.id!==id)};
   }
   function accountOptions(data,platform){
@@ -108,14 +109,24 @@
     const published=topic.publicationState==='已发布'||(topic.publicationState!=='未发布'&&posts.length>0);
     return {published,produced:drafts.length>0||published,posts};
   }
+  // Keep the platform post IDs intact: metrics and follow-ups reference them.
+  function production(data){
+    const drafts=new Map(data.drafts.map(d=>[d.id,d]));
+    const linked=new Map(data.topics.filter(t=>t.publishedPost).map(t=>[t.publishedPost,t.id]));
+    const topicOf=p=>drafts.get(p.draft)?.topic||linked.get(p.id);
+    const key=p=>topicOf(p)?'topic:'+topicOf(p):drafts.has(p.draft)?'draft:'+p.draft:'post:'+p.id;
+    const posts=data.posts.filter(p=>!p.status||p.status==='已发布');
+    return {posts,key,topicOf,drafts};
+  }
   function weeklySummary(data,today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date())){
     const first=new Date(today+'T00:00:00Z');first.setUTCDate(first.getUTCDate()-(first.getUTCDay()+6)%7);const last=new Date(first);last.setUTCDate(last.getUTCDate()+6);
     const from=first.toISOString().slice(0,10),to=last.toISOString().slice(0,10),inside=day=>day&&day>=from&&day<=to;
     const pending=data.topics.filter(topic=>inside(topic.date)&&!topicProgress(data,topic).published);
-    const published=data.posts.filter(post=>{const date=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date;return (!post.status||post.status==='已发布')&&inside(date);});
+    const {posts,key}=production(data);
+    const published=posts.filter(post=>{const date=post.publishedAt?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'}).format(new Date(post.publishedAt)):post.date;return (!post.status||post.status==='已发布')&&inside(date);});
     const customers=data.customers.filter(customer=>customer.next&&customer.next<=today&&customer.status!=='已关闭');
-    return {from,to,pending,published,customers};
+    return {from,to,pending,published:[...new Map(published.map(p=>[key(p),p])).values()],customers};
   }
-  root.CreatorWorkflow={related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs,topicProgress,weeklySummary};
+  root.CreatorWorkflow={production,related,seed,parents,publish,weekRange,weeklySave,removePosts,restorePosts,accountOptions,accountPairs,topicProgress,weeklySummary};
   if(typeof module!=='undefined')module.exports=root.CreatorWorkflow;
 })(typeof window!=='undefined'?window:globalThis);

@@ -27,6 +27,67 @@ function renderSavingsBoard(root,model,today){
  const past=el('details'),caption=el('summary'),notice=el('p','','muted')
  notice.setAttribute('role','status')
  past.append(caption);box.append(notice,past)
+ function createPeriod(source){
+  if(dirty||cloudBusy||unsavedPayload){alert('请先保存当前修改并处理未同步的内容。');return}
+  const original=data,dlg=el('dialog'),form=el('form'),fields={},msg=el('p')
+  const title=source?'复制为新一期':'新建存款'
+  dlg.setAttribute('aria-label',title)
+  dlg.style.cssText='width:min(500px,94vw);max-height:90dvh;overflow:auto;border:1px solid #c9dfd4;border-radius:16px;padding:20px;color:#153c32'
+  form.style.cssText='display:grid;gap:10px'
+  form.append(el('h3',title))
+  if(source)form.append(el('small','请核对日期与金额。实际收益和到账信息不会复制。'))
+  const p=source?.p||{},rate=p.expectedRate??p.sourceExpectedRate
+  function field(key,label,type,value,required=false){
+   const wrap=el('label',label),input=fields[key]=el(type==='select'?'select':'input')
+   if(type==='select'){
+    for(const v of ['定存','理财','高回报'])input.add(new Option(v,v))
+   }else input.type=type
+   input.required=required;input.name=key
+   if(type==='number'){input.step=key==='expectedRate'?'any':'0.01';input.inputMode='decimal'}
+   input.value=value??''
+   input.style.cssText='width:100%;min-width:0;min-height:44px;font-size:16px;margin-top:4px'
+   wrap.style.cssText='min-width:0;margin:0'
+   wrap.append(input);form.append(wrap)
+   return input
+  }
+  field('title','产品名称','text',p.title,true)
+  field('kind','类别','select',['定存','理财','高回报'].includes(p.kind)?p.kind:'定存')
+  field('amount','登记本金（元）','number',p.amount,true).min='0.01'
+  field('bought','购入日期','date',p.bought||today,true)
+  field('plan','计划取出日','date',source?.date,true)
+  field('expected','预计收益（元）','number',p.expected)
+  field('expectedRate','预计年收益率（%）','number',rate==null||rate===''?'':Number((Number(rate)*100).toFixed(8)))
+  field('notes','备注','text',p.notes)
+  const submit=el('button','保存新一期','primary'),cancel=action('取消',()=>dlg.close()),buttons=el('div','','actions')
+  submit.type='submit';cancel.type='button'
+  msg.setAttribute('role','status')
+  buttons.append(submit,cancel);form.append(msg,buttons)
+  dlg.append(form);document.body.append(dlg)
+  dlg.onclose=()=>dlg.remove()
+  dlg.oncancel=e=>{if(submit.disabled)e.preventDefault()}
+  form.onsubmit=async e=>{
+   e.preventDefault()
+   if(submit.disabled)return
+   const item=Object.fromEntries(Object.entries(fields).map(([k,f])=>[k,f.value.trim()]))
+   if(!item.title){msg.textContent='请填写产品名称';return}
+   if(!CreatorSavings.day(item.bought)||!CreatorSavings.day(item.plan)||item.plan<=item.bought){msg.textContent='计划取出日需晚于购入日期';return}
+   if(original!==data||dirty||unsavedPayload){msg.textContent='请先核对云端数据，避免覆盖其他修改。';return}
+   if(item.expectedRate!=='')item.expectedRate=Number(item.expectedRate)/100
+   const plans=data.financeDesk.plans
+   if(plans.some(x=>x.title===item.title&&Number(x.amount)===Number(item.amount)&&x.bought===item.bought&&(x.plan||x.due||x.original)===item.plan)&&!confirm('已有同名、同金额和同日期的记录，仍要新增一笔吗？'))return
+   submit.disabled=cancel.disabled=true
+   try{
+    const next={...data,financeDesk:{...data.financeDesk,plans:[...plans,item]}}
+    if(!await saveCloud(next)){msg.textContent='未能同步，请保留填写内容并查看云端提示。';return}
+    dlg.close();expanded.add(plans.length);render()
+    root.querySelector('[data-savings-index="'+plans.length+'"]')?.scrollIntoView({block:'center'})
+   }finally{submit.disabled=cancel.disabled=false}
+  }
+  dlg.showModal()
+ }
+ const heading=list.querySelector('h3'),add=action('＋ 新建',()=>createPeriod(),'primary')
+ heading.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px'
+ add.dataset.dashboardAction='savings-return';heading.append(add)
  const labels=new Map()
  function renumber(){
   let n=0
@@ -38,7 +99,11 @@ function renderSavingsBoard(root,model,today){
   const target=archived?past:list
   if(d.parentElement===target)return
   const moved=!!d.parentElement
-  const following=[...target.children].find(node=>Number(node.dataset.savingsIndex)>r.index)
+  const following=[...target.querySelectorAll(':scope > details')].find(node=>{
+   const other=s.records[Number(node.dataset.savingsIndex)]
+   if(!archived&&other.date!==r.date)return (other.date||'9999-99-99')>(r.date||'9999-99-99')
+   return other.index>r.index
+  })
   target.insertBefore(d,following||null)
   const count=past.children.length-1
   past.hidden=!count
@@ -58,6 +123,11 @@ function renderSavingsBoard(root,model,today){
   const d=el('details');d.dataset.savingsIndex=String(r.index);d.open=expanded.has(r.index);d.ontoggle=()=>{if(d.open)expanded.add(r.index);else expanded.delete(r.index);};
   const name=el('summary'),number=el('b')
   name.append(number,document.createTextNode(' · '+date),el('span',' · '+r.p.title+' · '+money(r.amount),'period-line'))
+  const copy=action('复制',e=>{e.preventDefault();e.stopPropagation();createPeriod(r)})
+  copy.type='button';copy.dataset.dashboardAction='savings-return'
+  copy.style.cssText='position:absolute;right:0;top:50%;transform:translateY(-50%);margin:0;color:#175845;padding:5px 12px;border:1px solid #abcbbd;border-radius:8px;background:white'
+  name.style.cssText='position:relative;padding:10px 76px 10px 0;min-height:46px;cursor:pointer'
+  name.append(copy)
   d.append(name);place(d,r);
   const g=el('dl','','savings-fields');d.append(g);
   // Read in order: investment and timing, then expected results, then actual results.
@@ -82,10 +152,17 @@ function renderSavingsBoard(root,model,today){
   const comparison=el('p',r.expected!==null&&r.actual!==null?'实际收益较预计 '+money(r.actual-r.expected)+'。':'','muted');d.append(comparison);
   labels.set(d,label=>{
    number.textContent=label
+   copy.setAttribute('aria-label','复制'+label+' '+r.p.title)
    values.actual.setAttribute('aria-label',label+' 实际收益')
    values.actualRate.setAttribute('aria-label',label+' 实际收益率')
    save.setAttribute('aria-label',label+' 保存收益')
   })
+  const copyText=action('复制文字',async()=>{
+   const text=[number.textContent+' · '+r.p.title,...[...g.children].map(row=>row.firstChild.textContent+' '+row.lastChild.textContent),values.actual.value&&'实际收益 '+values.actual.value+' 元',values.actualRate.value&&'实际收益率 '+values.actualRate.value+'%',r.p.notes].filter(Boolean).join('\n')
+   try{await navigator.clipboard.writeText(text);copyText.textContent='已复制文字';setTimeout(()=>copyText.textContent='复制文字',1800)}
+   catch{const area=el('textarea');area.readOnly=true;area.value=text;area.dataset.dashboardInput='savings-return';area.setAttribute('aria-label','选中后复制');d.append(area);area.focus();area.select();area.onblur=()=>area.remove()}
+  })
+  copyText.dataset.dashboardAction='savings-return';row.append(copyText)
   if(r.p.notes)d.append(el('p',r.p.notes,'content-note'));
  }
  for(const r of s.records)product(r);

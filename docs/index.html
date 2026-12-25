@@ -107,16 +107,44 @@ nav button{background:#fff;color:#13352f;border:1px solid #a5bdb4;border-radius:
 .platform-tabs button[data-platform].platform-selected{outline:2px solid #173e34;outline-offset:2px;box-shadow:none}
 .platform-tabs{padding:5px;gap:10px}
 #content-drafts .tag[data-platform]:not([data-platform=""]){background:var(--platform-bg,#edf4ef);color:var(--platform-ink,#234837)}
+@media(max-width:760px){
+ header{padding:14px 16px}header h1{font-size:23px}header p{display:none}
+ #workspace,#main,#tabs,#cloud-panel,#main section,#main article,#main form,#main label{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #cloud-panel{margin:10px 12px;padding:12px}
+ #account-tools,#login-form{flex-wrap:wrap;gap:8px}
+ #account-tools .actions{display:flex;flex-wrap:wrap;gap:6px}
+ #tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:10px 12px}
+ #tabs button{padding:7px 1px;font-size:14px;margin:0;min-height:42px}
+ #main .grid,#main .content-columns,#main .editor-form{display:grid;grid-template-columns:minmax(0,1fr)}
+ #main section{padding:12px}
+ #main .content-panel,#main .content-columns article{padding:10px}
+ #main input,#main textarea,#main select,#login-form input,dialog input,dialog textarea,dialog select{font-size:16px;max-width:100%;min-width:0}
+ #main textarea{min-height:100px}
+ #main button,#cloud-panel button,dialog button{min-height:40px}
+ #main .kitScroll table,#main .kitScroll tbody,#main .kitScroll tr,#main .kitScroll td,#main .kitScroll th{display:block;width:100%;min-width:0;position:static}
+ #main .kitScroll thead{display:none}
+ #main .kitScroll tr:not(.kitGroup){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px;border-bottom:5px solid #edf3f1}
+ #main .kitScroll tr:not(.kitGroup)>:is(th,td:nth-child(6),td:nth-child(7)){grid-column:1/-1}
+ #main .kitScroll td::before{display:block;color:#49685e;font-size:13px}
+ #main .kitScroll td:nth-child(2)::before{content:'进度'}
+ #main .kitScroll td:nth-child(3)::before{content:'数量'}
+ #main .kitScroll td:nth-child(4)::before{content:'参考单价（元）'}
+ #main .kitScroll td:nth-child(5)::before{content:'价格总计（元）'}
+ #main .kitScroll td:nth-child(6)::before{content:'推荐款与备注'}
+ #main .kitScroll th textarea{min-height:48px}
+ #main .kitScroll td:last-child{text-align:right}
+ #main .kitHeading strong{font-size:16px;padding:8px}
+}
 </style><header><h1>人生管理系统</h1><p>查看今日行动、事业进度和财务记录。</p></header>
 <section id="cloud-panel" aria-label="云端账号">
-<h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。Mac 和 Windows 使用同一账号。</p>
+<h2>云端工作台</h2><p id="cloud-status" role="status" aria-live="polite">请登录工作台账号。手机和电脑请使用同一工作台账号。</p>
 <form id="login-form"><label>邮箱<input id="account-email" type="email" autocomplete="username" required></label><label>工作台密码<input id="account-password" type="password" autocomplete="current-password" required></label><button id="login-submit" class="primary">登录工作台</button><p class="muted">这是工作台的独立账号，初次使用需先完成账号设置。</p></form>
 <div id="account-tools" hidden><p id="account-label"></p><div class="actions"><button id="sync-now">读取最新云端数据</button><button id="pending-backup" hidden>下载未同步备份</button><button id="logout">退出登录</button></div></div>
 </section><fieldset id="workspace" disabled><nav id="tabs" aria-label="工作台导航"></nav><main id="main"></main></fieldset>
 <dialog id="brief"><h2>交给 Codex 的制作任务</h2><p>复制到 Codex 聊天。素材文件可随任务一并上传。</p><textarea id="briefText" aria-label="制作任务" readonly></textarea><div class="actions"><button id="copy">复制任务</button><button id="close">关闭</button></div></dialog>
 <script src="config.js?v=20261212-qa-entry-1"></script><script src="cloud-store.js?v=20261212-qa-entry-1"></script><script src="list-data.js?v=20261212-qa-entry-1"></script><script src="list-ui.js?v=20261218-review-1"></script><script src="notion-import.js?v=20261212-qa-entry-1"></script>
 <script src="workflow-data.js?v=20261212-qa-entry-1"></script><script src="workflow-ui.js?v=20261220-accounts2"></script>
-<script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=topic-posts-1"></script>
+<script src="review-data.js?v=20261218-asset-trash-1"></script><script src="review-ui.js?v=20261218-layout-2"></script><script src="content-ui.js?v=topic-posts-2"></script>
 <script src="savings-data.js?v=20261218-rate-5"></script><script src="savings-ui.js?v=20261220-clean"></script>
 <script>
 'use strict';
@@ -1461,10 +1489,10 @@ function render(){
    }catch(error){alert(error.message||'无法读取该备份。')}finally{file.value=''}
  };
  footer.append(action('合并 / 同步备份',()=>file.click()));
- root.append(el('p','数据保存到当前账号的云端工作台。Mac 和 Windows 请使用同一账号登录；仍可随时导出备份。','muted'));
+ root.append(el('p','数据保存到当前账号的云端工作台。手机和电脑使用同一账号登录，保存后可在另一端点击「读取最新云端数据」。','muted'));
 }
 </script>
-<script src="dashboard-ui.js?v=20261219-review7"></script>
+<script src="dashboard-ui.js?v=mobile-edit-1"></script>
 <script src="cloud-ui.js?v=20261218-stable-reading-1"></script>
 </html>
 
